@@ -95,7 +95,7 @@ class SessionMixin:
                     return
 
         if self.incognito or not self.restore_session:
-            if not self.external_files:
+            if not self.external_files and getattr(self, "start_tabs", True):
                 self.new_pdf_tab()
                 self.new_browser_tab()
             self.resize(1200, 900)

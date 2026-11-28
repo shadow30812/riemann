@@ -67,6 +67,7 @@ from ..ui.file_icons import BLANK_ICON, TEXT_ICON, document_icon
 from ..ui.palette import tinted_icon, tokens
 from ..ui.reader.tab import PreviewReaderTab, ReaderTab
 from ..ui.viewers import HexTab, ImageTab, SpreadsheetTab, TableTab
+from .common import on_owner
 
 
 class DocumentsMixin:
@@ -339,7 +340,7 @@ class DocumentsMixin:
         reader.incognito = bool(getattr(self, "incognito", False))
         if preview:
             return reader
-        reader.signatures_detected.connect(lambda _: self.refresh_signature_panel())
+        reader.signatures_detected.connect(lambda _: on_owner(reader, "refresh_signature_panel"))
         return reader
 
     @staticmethod
@@ -360,7 +361,7 @@ class DocumentsMixin:
         else:
             widget = viewer(path, getattr(self, "dark_mode", False), preview=preview)
         if isinstance(widget, TableTab):
-            widget.renamed.connect(lambda w=widget: self._retitle_tab(w))
+            widget.renamed.connect(lambda w=widget: on_owner(w, "_retitle_tab", w))
         return widget
 
     def _retitle_tab(self, widget: QWidget) -> None:
@@ -605,9 +606,9 @@ class DocumentsMixin:
         self._update_tab_tooltip(target_widget, insert_idx)
         target_widget.setCurrentIndex(insert_idx)
 
-        browser.web.urlChanged.connect(lambda qurl: self._update_tab_title(browser))
-        browser.web.loadFinished.connect(lambda ok: self._update_tab_title(browser))
-        browser.web.titleChanged.connect(lambda title: self._update_tab_title(browser))
+        browser.web.urlChanged.connect(lambda _: on_owner(browser, "_update_tab_title", browser))
+        browser.web.loadFinished.connect(lambda _: on_owner(browser, "_update_tab_title", browser))
+        browser.web.titleChanged.connect(lambda _: on_owner(browser, "_update_tab_title", browser))
         return browser
 
     def new_pdf_tab(self, path: str | None = None) -> None:
@@ -657,9 +658,9 @@ class DocumentsMixin:
         self._update_tab_tooltip(target, insert_idx)
         new_tab = target.widget(insert_idx)
 
-        browser.web.urlChanged.connect(lambda qurl: self._update_tab_title(browser))
-        browser.web.loadFinished.connect(lambda ok: self._update_tab_title(browser))
-        browser.web.titleChanged.connect(lambda title: self._update_tab_title(browser))
+        browser.web.urlChanged.connect(lambda _: on_owner(browser, "_update_tab_title", browser))
+        browser.web.loadFinished.connect(lambda _: on_owner(browser, "_update_tab_title", browser))
+        browser.web.titleChanged.connect(lambda _: on_owner(browser, "_update_tab_title", browser))
 
         if not background:
             target.setCurrentWidget(new_tab)

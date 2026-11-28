@@ -51,7 +51,8 @@ TOPICS = [
                     "Ctrl+W closes a tab, and Ctrl+Shift+T brings back the last one you closed. "
                     "Ctrl+Tab moves to the next tab.",
                     "To see two tabs side by side, press Ctrl+\\ or right-click a tab and choose "
-                    "\"Move to Other Pane\". Drag a tab out of the window to give it a window of its own.",
+                    "\"Move to Other Pane\". Drag a tab off the tab strip and drop it anywhere but another "
+                    "tab strip to give it a window of its own.",
                     "Ctrl+N opens a new window.",
                 ],
             ),

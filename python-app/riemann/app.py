@@ -163,6 +163,7 @@ class RiemannWindow(
 
     _all_open_windows: ClassVar[list["RiemannWindow"]] = []
     _recently_closed_windows: ClassVar[list[tuple[float, dict]]] = []
+    _torn_off_incognito: ClassVar[list["RiemannWindow"]] = []
 
     def __init__(
         self,
@@ -170,10 +171,14 @@ class RiemannWindow(
         restore_session: bool = True,
         external_files: list[str] | None = None,
         is_secondary_restoration: bool = False,
+        start_tabs: bool = True,
+        web_profile: QWebEngineProfile | None = None,
     ) -> None:
         """
         With incognito, no history is recorded; restore_session reopens the last
-        session's tabs.
+        session's tabs. Without start_tabs a window that restores nothing opens
+        empty (a tab dragged out of another window goes there); web_profile lets
+        an incognito window share the profile of the one its tab came from.
         """
         super().__init__()
         self._start_time = time.time()
@@ -181,6 +186,7 @@ class RiemannWindow(
         self.restore_session = restore_session
         self.external_files = external_files or []
         self.is_secondary_restoration = is_secondary_restoration
+        self.start_tabs = start_tabs
 
         if not self.incognito:
             RiemannWindow._all_open_windows.append(self)
@@ -188,7 +194,7 @@ class RiemannWindow(
         if self.incognito:
             self.setWindowTitle("Riemann (Incognito)")
             self.setProperty("incognito", True)
-            self.web_profile = QWebEngineProfile()
+            self.web_profile = web_profile or QWebEngineProfile()
         else:
             self.setWindowTitle("Riemann")
             self.web_profile = persistent_profile()
@@ -479,6 +485,8 @@ class RiemannWindow(
         if self.incognito:
             if self in RiemannWindow._all_open_windows:
                 RiemannWindow._all_open_windows.remove(self)
+            if self in RiemannWindow._torn_off_incognito:
+                RiemannWindow._torn_off_incognito.remove(self)
             self._kill_all_media_safely()
             super().closeEvent(event)
             return

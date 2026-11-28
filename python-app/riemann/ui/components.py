@@ -24,7 +24,11 @@ something else makes it measure again (switching tabs did, which is why the
 widths used to correct themselves on the next click).
 
 mouseMoveEvent: Pulled downwards out of a horizontal strip, or sideways out of
-a vertical one. End Qt's own in-strip move before the tab is taken out.
+a vertical one. End Qt's own in-strip move before the tab is taken out. A tab
+no strip or other pane took (dropped on its own page, on the desktop, or
+outside every window) goes to a new window through the window's tear_off_tab.
+Where the drop landed is not asked of the cursor: on Wayland QCursor.pos()
+stays where the pointer left the window.
 
 RepaintingLineEdit: The blinking caret repaints only a narrow strip around
 itself. At a fractional scale (Riemann's interface scale sets
@@ -293,7 +297,8 @@ class DraggableTabWidget(QTabWidget):
             if bar.rect().adjusted(0, -8, 0, 8).contains(pos):
                 index = bar.drop_index(pos)
             elif DraggableTabBar._dragged_source is self:
-                index = DraggableTabBar._dragged_index
+                event.ignore()
+                return
             else:
                 index = self.currentIndex() + 1
             if DraggableTabBar.insert_dragged_tab(self, index):
@@ -525,23 +530,12 @@ class DraggableTabBar(QTabBar):
         )
         drag.setHotSpot(QPoint(100, 20))
 
-        result = drag.exec(Qt.DropAction.MoveAction)
+        drag.exec(Qt.DropAction.MoveAction)
 
-        if result == Qt.DropAction.IgnoreAction and cls._dragged_widget is widget:
-            main_window = self.window()
-            global_pos = QCursor.pos()
-            if not main_window.geometry().contains(global_pos):
-                new_window = type(main_window)()
-                new_window.setGeometry(
-                    global_pos.x() - 100,
-                    global_pos.y() - 100,
-                    main_window.width(),
-                    main_window.height(),
-                )
-                new_window.show()
-                target = new_window.findChild(QTabWidget)
-                if target is not None:
-                    cls.insert_dragged_tab(target, target.count())
+        if cls._dragged_widget is widget and shiboken6.isValid(tab_widget):
+            tear_off = getattr(tab_widget.window(), "tear_off_tab", None)
+            if tear_off is not None:
+                tear_off(tab_widget, widget, QCursor.pos())
 
         cls._dragged_widget = None
         cls._dragged_tooltip = ""

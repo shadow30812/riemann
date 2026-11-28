@@ -1,6 +1,12 @@
 """
 Tab switching, closing, titles and tooltips, the tab context menu, and drag and drop onto the window.
 
+tear_off_tab: A tab dragged out of the strip and dropped anywhere but a tab
+strip or the other pane gets a window of its own, the size of this one, with
+the same incognito state (and an incognito window's web profile, which its
+pages use). The last tab of a window stays: dragging it out would only swap
+one window for another.
+
 Part of RiemannWindow (riemann/app.py), split out by concern; the methods use
 the window's attributes freely, as they did when they lived in one class.
 """
@@ -9,6 +15,7 @@ import os
 
 import shiboken6
 from PySide6.QtCore import (
+    QPoint,
     QUrl,
 )
 from PySide6.QtGui import (
@@ -33,6 +40,7 @@ from ..ui.components import (
 from ..ui.explorer import FolderHomeTab
 from ..ui.reader.tab import ReaderTab
 from ..ui.viewers import VIEWER_TABS, TableTab
+from .common import window_class
 
 
 class TabsMixin:
@@ -284,6 +292,49 @@ class TabsMixin:
                 elif os.path.isfile(path):
                     self._open_document(path)
         event.acceptProposedAction()
+
+    def _real_tab_count(self) -> int:
+        return sum(
+            1
+            for tabs in (self.tabs_main, self.tabs_side)
+            for i in range(tabs.count())
+            if tabs.widget(i) is not self.tree_signatures
+        )
+
+    def tear_off_tab(self, source: QTabWidget, widget, global_pos: QPoint | None = None):
+        """Moves widget from source into a new window; returns the window, or None if it stays."""
+        index = source.indexOf(widget)
+        if index == -1 or widget is self.tree_signatures or self._real_tab_count() <= 1:
+            return None
+        text, icon = source.tabText(index), source.tabIcon(index)
+        tooltip, data = source.tabToolTip(index), source.tabBar().tabData(index)
+        if widget is getattr(self, "preview_tab_widget", None):
+            self.preview_tab_widget = None
+        source.removeTab(index)
+        if source is self.tabs_side and self._real_tab_count() and not self._split_view_active():
+            self.close_split_view()
+        cls = window_class()
+        window = cls(
+            incognito=self.incognito,
+            restore_session=False,
+            start_tabs=False,
+            web_profile=self.web_profile if self.incognito else None,
+        )
+        if self.incognito:
+            cls._torn_off_incognito.append(window)
+        window.resize(self.size())
+        if global_pos is not None:
+            window.move(global_pos - QPoint(120, 20))
+        idx = window.tabs_main.addTab(widget, icon, text)
+        window.tabs_main.tabBar().setTabData(idx, data)
+        if tooltip:
+            window.tabs_main.setTabToolTip(idx, tooltip)
+        window.tabs_main.setCurrentIndex(idx)
+        window.show()
+        window.activateWindow()
+        self._auto_save_session()
+        window._auto_save_session()
+        return window
 
     def _show_tab_context_menu(self, pos, tab_widget: QTabWidget) -> None:
         idx = tab_widget.tabBar().tabAt(pos)
