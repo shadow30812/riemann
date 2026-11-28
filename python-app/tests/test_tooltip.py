@@ -3,7 +3,7 @@
 import time
 
 import pytest
-from PySide6.QtCore import QEvent, QPoint
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QHelpEvent
 from PySide6.QtWidgets import QLabel, QPushButton
 
@@ -151,3 +151,19 @@ def test_web_views_are_left_alone(qapp, skin):
     assert TooltipSkin._skipped(view)
     view.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_near_the_foot_of_the_screen_the_tip_goes_above_the_cursor(qapp, skin):
+    from PySide6.QtGui import QGuiApplication
+
+    area = QGuiApplication.primaryScreen().availableGeometry()
+    skin.window.set_text("Next page (Right)")
+    cursor = QPoint(area.left() + 100, area.bottom() - 30)
+    skin.window.place(cursor)
+    panel = skin.window.panel_rect().translated(skin.window.pos().toPointF())
+    assert panel.bottom() < cursor.y()
+    assert not skin.window.geometry().contains(cursor)
+
+
+def test_the_tip_window_never_takes_the_mouse(qapp, skin):
+    assert skin.window.windowFlags() & Qt.WindowType.WindowTransparentForInput

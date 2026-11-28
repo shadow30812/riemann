@@ -22,6 +22,15 @@ text tooltips are shown as they are.
 On Wayland a tooltip must have a transient parent window, so TipWindow uses
 the window of the widget it describes.
 
+The panel never covers the cursor. Near the foot of the screen (the floating
+page controls in full screen sit there) it goes above the cursor instead of
+being pushed up under it: a tip under the pointer took the hover from its
+button, which hid the tip, which gave the hover back, and the tip flickered.
+The window is also transparent for input (a widget attribute alone does not
+reach the native window), so the shadow margin never takes the hover either.
+Full screen covers any panels, so the whole screen counts, not just its free
+area.
+
 Colours follow set_dark, which the main window calls when the theme changes,
 and the high-contrast setting (palette.high_contrast) while dark.
 
@@ -146,6 +155,7 @@ class TipWindow(QWidget):
             None,
             Qt.WindowType.ToolTip
             | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowTransparentForInput
             | Qt.WindowType.BypassGraphicsProxyWidget,
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -224,17 +234,20 @@ class TipWindow(QWidget):
     def panel_rect(self) -> QRectF:
         return QRectF(self.rect()).adjusted(SHADOW, SHADOW, -SHADOW, -SHADOW)
 
-    def place(self, panel_top_left: QPoint) -> None:
-        """Moves the window so the panel's corner sits at panel_top_left, kept on screen."""
+    def place(self, cursor: QPoint) -> None:
+        """
+        Puts the panel just below and right of cursor, or above it where the
+        screen ends first, and keeps it on screen without covering the cursor.
+        """
         size = self.sizeHint().expandedTo(self.size())
-        target = QRect(panel_top_left - QPoint(SHADOW, SHADOW), size)
-        screen = QGuiApplication.screenAt(panel_top_left) or QGuiApplication.primaryScreen()
+        target = QRect(cursor + QPoint(2, 18) - QPoint(SHADOW, SHADOW), size)
+        screen = QGuiApplication.screenAt(cursor) or QGuiApplication.primaryScreen()
         if screen is not None:
             area = screen.availableGeometry().adjusted(-SHADOW, -SHADOW, SHADOW, SHADOW)
+            if target.bottom() > area.bottom():
+                target.moveBottom(cursor.y() - 6)
             if target.right() > area.right():
                 target.moveRight(area.right())
-            if target.bottom() > area.bottom():
-                target.moveBottom(area.bottom())
             if target.left() < area.left():
                 target.moveLeft(area.left())
             if target.top() < area.top():
@@ -365,7 +378,7 @@ class TooltipSkin(QObject):
         window = owner.window().windowHandle() if owner.window() is not None else None
         self.window.attach_to(window)
         self.window.set_text(text)
-        self.window.place(global_pos + QPoint(2, 18))
+        self.window.place(global_pos)
         if not self.window.isVisible():
             self.window.show()
         self._hide_timer.start(self.HIDE_AFTER_MS)
