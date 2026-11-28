@@ -829,6 +829,7 @@ class DocumentMixin(ReaderHostBase):
         return frozenset(left_out)
 
     def _update_commands(self) -> None:
+        self.set_zoom_choices(not self.text_document)
         layout = getattr(self, "toolbar_layout", None)
         if layout is not None:
             layout.refresh_commands()

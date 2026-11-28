@@ -13,6 +13,12 @@ QWidget, so its Qt event handlers override QWidget's.
 
 Notes:
 
+Text pages (Markdown, text, code, e-books, basic Office views) have no page
+edge to fit, so their zoom is only a size: TEXT_ZOOM_KEY, kept apart from the
+PDF zoom (zoomMode, zoomScale) so zooming one kind never changes how the other
+opens. The zoom box then lists sizes only (set_zoom_choices), and the A, W and
+H fit keys do nothing there.
+
 zoom_step: Step from the zoom on screen. In the fit modes manual_scale still
 holds the last manual zoom (even from an earlier session), so stepping from it
 jumped to an unrelated size.
@@ -37,6 +43,10 @@ from ....core.constants import FALLBACK_PAGE_SIZE, MAX_ZOOM, ViewMode, ZoomMode,
 from ....core.log import log
 from ....core.settings import AUTOSCROLL_SPEED_KEY, DEFAULT_AUTOSCROLL_SPEED
 from .host import ReaderHostBase
+
+TEXT_ZOOM_KEY = "reader/text_zoom"
+FIT_CHOICES = ["Auto Fit", "Fit Width", "Fit Height"]
+SIZE_CHOICES = ["50%", "75%", "100%", "125%", "150%", "200%"]
 
 NAV_HISTORY_LIMIT = 100
 
@@ -429,7 +439,38 @@ class NavigationMixin(ReaderHostBase):
         if self.scroll:
             self.scroll.setFocus()
 
+    def text_zoom(self) -> float:
+        return clamp_zoom(self.settings.value(TEXT_ZOOM_KEY, 1.0, type=float) or 1.0)
+
+    def _set_text_zoom(self, scale: float) -> None:
+        self.settings.setValue(TEXT_ZOOM_KEY, clamp_zoom(scale))
+        if self.web is not None:
+            self.web.setZoomFactor(self.text_zoom())
+        self._update_zoom_combo_text()
+
+    def set_zoom_choices(self, fits: bool) -> None:
+        """Fills the zoom box with fits and sizes for a PDF, or sizes only for a text page."""
+        combo = self.combo_zoom
+        if (combo.findText(FIT_CHOICES[0]) >= 0) == fits:
+            return
+        combo.blockSignals(True)
+        combo.clear()
+        combo.addItems((FIT_CHOICES if fits else []) + SIZE_CHOICES)
+        combo.setToolTip(
+            "Zoom\nPick a fit or a size, or type a percentage." if fits else "Zoom\nPick a size, or type a percentage."
+        )
+        combo.blockSignals(False)
+        self._update_zoom_combo_text()
+
     def apply_zoom_string(self, text: str) -> None:
+        if self.text_document:
+            try:
+                val = float(text.replace("%", "").strip())
+            except ValueError:
+                self._update_zoom_combo_text()
+                return
+            self._set_text_zoom(val / 100.0 if val > MAX_ZOOM else val)
+            return
         if "Auto" in text:
             self.zoom_mode = ZoomMode.AUTO_FIT
         elif "Width" in text:
@@ -485,7 +526,9 @@ class NavigationMixin(ReaderHostBase):
         current_scale = self.calculate_scale()
         pct = int(current_scale * 100)
 
-        if self.zoom_mode == ZoomMode.AUTO_FIT:
+        if self.text_document:
+            txt = f"{round(current_scale * 100)}%"
+        elif self.zoom_mode == ZoomMode.AUTO_FIT:
             txt = f"Auto Fit ({pct}%)"
         elif self.zoom_mode == ZoomMode.FIT_WIDTH:
             txt = f"Fit Width ({pct}%)"
@@ -505,6 +548,9 @@ class NavigationMixin(ReaderHostBase):
             lbl.setFixedSize(w, h)
 
     def zoom_step(self, factor: float) -> None:
+        if self.text_document:
+            self._set_text_zoom(self.text_zoom() * factor)
+            return
         self.manual_scale = clamp_zoom(self.calculate_scale() * factor)
         self.zoom_mode = ZoomMode.MANUAL
         self.on_zoom_changed_internal()

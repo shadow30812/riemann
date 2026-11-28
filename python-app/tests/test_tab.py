@@ -407,6 +407,7 @@ def test_zoom_step_starts_from_the_fit_scale():
     from riemann.ui.reader.tab import ReaderTab, ZoomMode
 
     class Fake:
+        text_document = False
         zoom_mode = ZoomMode.FIT_WIDTH
         manual_scale = 0.4
         changed = 0

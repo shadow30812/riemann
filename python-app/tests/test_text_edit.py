@@ -236,3 +236,70 @@ def test_page_keys_move_in_the_editor_instead_of_scrolling_the_reader(reader, tm
         QApplication.sendEvent(reader.text_editor.widget, event)
         assert event.isAccepted()
 
+
+class FakeSettings:
+    def __init__(self):
+        self.values = {}
+
+    def value(self, key, default=None, type=None):
+        return self.values.get(key, default)
+
+    def setValue(self, key, value):
+        self.values[key] = value
+
+
+def zoom_items(tab):
+    return [tab.combo_zoom.itemText(i) for i in range(tab.combo_zoom.count())]
+
+
+def test_text_pages_use_the_whole_width(qapp):
+    from riemann.ui.reader.utils import (
+        generate_document_html,
+        generate_markdown_html,
+        generate_reflow_html,
+        generate_text_html,
+    )
+
+    for page in (
+        generate_markdown_html("# hi", False),
+        generate_text_html("x = 1", "a.py", False),
+        generate_document_html("<p>book</p>", False),
+        generate_reflow_html("page text", False),
+    ):
+        assert "800px" not in page
+
+
+def test_a_text_page_zooms_by_size_only_and_leaves_the_pdf_zoom_alone(reader, tmp_path):
+    import pikepdf
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+
+    from riemann.core.constants import ZoomMode
+
+    reader.settings = FakeSettings()
+    reader.zoom_mode = ZoomMode.FIT_WIDTH
+    path = tmp_path / "notes.md"
+    path.write_text("# hi\n")
+    show(reader, path)
+    assert zoom_items(reader) == ["50%", "75%", "100%", "125%", "150%", "200%"]
+    assert reader.combo_zoom.currentText() == "100%"
+    reader.zoom_step(1.25)
+    assert reader.web.zoomFactor() == pytest.approx(1.25)
+    assert reader.combo_zoom.currentText() == "125%"
+    reader.apply_zoom_string("Fit Width")
+    assert reader.web.zoomFactor() == pytest.approx(1.25)
+    reader.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_A, Qt.KeyboardModifier.NoModifier))
+    reader.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_R, Qt.KeyboardModifier.NoModifier))
+    assert reader.stack.currentIndex() == 1
+    assert reader.zoom_mode == ZoomMode.FIT_WIDTH
+    assert "zoomMode" not in reader.settings.values
+
+    pdf = tmp_path / "blank.pdf"
+    with pikepdf.new() as document:
+        document.add_blank_page()
+        document.save(pdf)
+    reader.load_document(str(pdf))
+    reader.load_worker.wait(10000)
+    QCoreApplication.processEvents()
+    assert zoom_items(reader)[:3] == ["Auto Fit", "Fit Width", "Fit Height"]
+    assert reader.zoom_mode == ZoomMode.FIT_WIDTH

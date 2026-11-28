@@ -654,7 +654,7 @@ class InputMixin(ReaderHostBase):
             event.accept()
             return
 
-        if mod == Qt.KeyboardModifier.NoModifier:
+        if mod == Qt.KeyboardModifier.NoModifier and not self.text_document:
             if key == Qt.Key.Key_R:
                 self.toggle_view_mode()
                 event.accept()

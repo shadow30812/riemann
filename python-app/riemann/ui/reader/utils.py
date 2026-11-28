@@ -66,12 +66,11 @@ def generate_reflow_html(text: str, dark_mode: bool) -> str:
     body {{
         background: {bg};
         color: {fg};
-        padding: 40px;
+        padding: 32px 48px;
         font-family: sans-serif;
         white-space: pre-wrap;
         line-height: 1.6;
-        max-width: 800px;
-        margin: 0 auto;
+        margin: 0;
     }}
     """
 
@@ -145,8 +144,8 @@ def _document_page(body: str, dark_mode: bool, head: str = "", extra_css: str = 
     t = tokens(dark_mode)
     bg = t["canvas"] if dark_mode else t["surface"]
     style = f"""
-    body {{ background:{bg}; color:{t["text"]}; padding:40px; font-family: sans-serif; max-width: 800px;
-        margin: 0 auto; line-height: 1.6; }}
+    body {{ background:{bg}; color:{t["text"]}; padding:32px 48px; font-family: sans-serif;
+        margin: 0; line-height: 1.6; }}
     pre {{ background: {t["raised"]}; padding: 10px; border-radius: 5px; overflow-x: auto; }}
     code {{ font-family: monospace; }}
     a {{ color: {t["accent"]}; }}

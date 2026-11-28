@@ -38,6 +38,7 @@ from ..notes import NotesPanel
 from ..sidebar import PdfSidebarWidget
 from ..toolbar_layout import ToolbarLayout
 from .host import ReaderHostBase
+from .navigation import FIT_CHOICES, SIZE_CHOICES
 
 
 class ToolbarMixin(ReaderHostBase):
@@ -364,19 +365,7 @@ class ToolbarMixin(ReaderHostBase):
         self.combo_zoom = QComboBox()
         self.combo_zoom.setEditable(True)
         self.combo_zoom.setToolTip("Zoom\nPick a fit or a size, or type a percentage.")
-        self.combo_zoom.addItems(
-            [
-                "Auto Fit",
-                "Fit Width",
-                "Fit Height",
-                "50%",
-                "75%",
-                "100%",
-                "125%",
-                "150%",
-                "200%",
-            ]
-        )
+        self.combo_zoom.addItems(FIT_CHOICES + SIZE_CHOICES)
         self.combo_zoom.currentIndexChanged.connect(self.on_zoom_selected)
         self.combo_zoom.lineEdit().returnPressed.connect(self.on_zoom_text_entered)
 

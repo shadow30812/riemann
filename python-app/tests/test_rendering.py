@@ -8,6 +8,8 @@ from riemann.ui.reader.mixins.rendering import RenderingMixin
 
 
 class DummyRenderingReader(RenderingMixin, QObject):
+    text_document = False
+
     def __init__(self):
         QObject.__init__(self)
         self.current_doc = MagicMock()

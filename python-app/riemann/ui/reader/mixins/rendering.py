@@ -773,7 +773,9 @@ class RenderingMixin(ReaderHostBase):
                     painter.drawLine(x, mid, x + w, mid)
 
     def calculate_scale(self) -> float:
-        """The render scale for the current zoom mode."""
+        """The render scale for the current zoom mode; a text page's own zoom while one is shown."""
+        if self.text_document:
+            return self.text_zoom()
         if self.zoom_mode == ZoomMode.MANUAL:
             return self.manual_scale
 
