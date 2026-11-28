@@ -3,7 +3,7 @@ What the reader mixins expect from the class that combines them.
 
 ReaderTab (ui/reader/tab.py) is a QWidget built from about a dozen mixins, and
 each mixin reads state and widgets that another one creates. The parts the
-tab owns (ruler, read_aloud, citations, forms, metadata, search) are listed
+tab owns (ruler, read_aloud, citations, forms, metadata, search, text_editor) are listed
 too, since mixins call them. ReaderHost lists
 that shared surface in one place: the document state set in ReaderTab.__init__,
 the widgets built by ToolbarMixin.setup_ui, and the few methods every mixin
@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from .read_aloud import ReadAloud
     from .ruler import ReadingRuler
     from .search import PageSearch
+    from .text_edit import TextEditor
 
 
 class ReaderHost(Protocol):
@@ -110,6 +111,7 @@ class ReaderHost(Protocol):
     forms: "FormSaver"
     metadata: "DocumentMetadata"
     search: "PageSearch"
+    text_editor: "TextEditor"
     link_tooltip: QLabel
     sidebar_nav: QWidget
     notes_panel: QWidget
@@ -142,6 +144,10 @@ class ReaderHost(Protocol):
     def resolve_page_edits(self) -> bool: ...
 
     def _render_text_page(self) -> None: ...
+
+    def text_editing(self) -> bool: ...
+
+    def inapplicable_commands(self) -> frozenset[str]: ...
 
 
 

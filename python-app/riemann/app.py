@@ -427,13 +427,13 @@ class RiemannWindow(
 
     def confirm_close(self) -> bool:
         """
-        Asks about each reader's page edits and each table's cell changes
+        Asks about each reader's page and text edits and each table's cell changes
         waiting for Save and lets each web page with unsaved changes ask;
         False if the user cancelled one.
         """
         for tabs in (self.tabs_main, self.tabs_side):
             for widget in [tabs.widget(i) for i in range(tabs.count())]:
-                if isinstance(widget, ReaderTab) and getattr(widget, "edit_scratch", None):
+                if isinstance(widget, ReaderTab) and widget.has_unsaved_page_edits():
                     tabs.setCurrentWidget(widget)
                     if not widget.resolve_page_edits():
                         return False

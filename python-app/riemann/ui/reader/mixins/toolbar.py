@@ -306,6 +306,13 @@ class ToolbarMixin(ReaderHostBase):
         self.btn_annotate.setCheckable(True)
         self.btn_annotate.clicked.connect(self.toggle_annotation_mode)
 
+        self.btn_edit_text = QPushButton()
+        self.btn_edit_text.setIcon(self._get_icon("type.svg"))
+        self.btn_edit_text.setIconSize(icon_size)
+        self.btn_edit_text.setToolTip("Edit this text file")
+        self.btn_edit_text.setCheckable(True)
+        self.btn_edit_text.clicked.connect(self.toggle_text_editing)
+
         self.btn_snip = QPushButton()
         self.btn_snip.setIcon(self._get_icon("crop.svg"))
         self.btn_snip.setIconSize(icon_size)
@@ -593,6 +600,7 @@ class ToolbarMixin(ReaderHostBase):
 
         self.btn_scroll_mode.setIcon(self._get_icon("scroll.svg"))
         self.btn_annotate.setIcon(self._get_icon("pen-line.svg"))
+        self.btn_edit_text.setIcon(self._get_icon("type.svg"))
         self.btn_snip.setIcon(self._get_icon("crop.svg"))
         self.btn_prev.setIcon(self._get_icon("chevron-left.svg"))
         self.btn_next.setIcon(self._get_icon("chevron-right.svg"))

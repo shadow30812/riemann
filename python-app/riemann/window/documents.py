@@ -557,7 +557,7 @@ class DocumentsMixin:
         path = getattr(old, "current_path", None) if old else None
         if not path or not os.path.exists(path):
             return None
-        if getattr(old, "edit_scratch", None):
+        if isinstance(old, ReaderTab) and old.has_unsaved_page_edits():
             return None
         if isinstance(old, TableTab) and not old.resolve_edits():
             return None

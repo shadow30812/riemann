@@ -37,6 +37,12 @@ its command's menu label and ribbon text while they apply (the Protect button
 reads "Remove password…" on an encrypted PDF); the reader calls apply() when
 they change.
 
+Commands that do nothing for the file shown (the reader's
+inapplicable_commands: page tools on a Markdown page, annotating a converted
+Office file, Edit text on a PDF) are left out entirely, wherever their layout
+puts them, rather than shown greyed out; refresh_commands() lays the toolbar
+out again when a new file changes that set.
+
 Layout changes from Settings reach every open reader through notifier().
 The rail can be hidden from its context menu (RAIL_HIDDEN_KEY); its buttons
 then go to the menus.
@@ -102,6 +108,7 @@ COMMANDS: list[Command] = [
     Command("search", ("btn_search",), "Find", "Find", "Ctrl+F", "Tools", 40),
     Command("ai_search", ("btn_ai_search",), "AI search", "AI search", "Ctrl+I", "Tools", 20),
     Command("annotate", ("btn_annotate",), "Annotate", "Annotate", "Ctrl+Shift+A", "Tools", 14),
+    Command("edit_text", ("btn_edit_text",), "Edit text", "Edit", "", "Tools", 13),
     Command("notes", ("btn_notes",), "Notes", "Notes", "Ctrl+Alt+N", "Tools", 12),
     Command("read_aloud", ("btn_read_aloud",), "Read aloud", "Read aloud", "Ctrl+Shift+U", "Tools", 8),
     Command("snip", ("btn_snip",), "Snip maths to LaTeX", "Snip LaTeX", "", "Tools", 6),
@@ -142,18 +149,23 @@ def _places(bar=(), rail=(), ribbon=(), pill=(), rest=MENU) -> dict[str, str]:
 
 CORE = ("sidebar", "back", "forward", "page", "zoom", "search", "ai_search")
 PRESETS: dict[str, dict] = {
-    "A": {"places": _places(bar=(*CORE, "annotate", "notes", "present")), "menus": "groups", "fullscreen_pill": False},
+    "A": {
+        "places": _places(bar=(*CORE, "annotate", "edit_text", "notes", "present")),
+        "menus": "groups",
+        "fullscreen_pill": False,
+    },
     "B": {"places": _places(bar=CORE, rest=RIBBON), "menus": "more", "fullscreen_pill": False},
     "C": {
         "places": _places(
-            bar=CORE, rail=("annotate", "notes", "read_aloud", "snip", "cite", "ocr", "present", "fullscreen")
+            bar=CORE,
+            rail=("annotate", "edit_text", "notes", "read_aloud", "snip", "cite", "ocr", "present", "fullscreen"),
         ),
         "menus": "rail",
         "fullscreen_pill": False,
     },
     "D": {
         "places": _places(
-            bar=("sidebar", "back", "forward", "search", "ai_search", "annotate", "notes", "present"),
+            bar=("sidebar", "back", "forward", "search", "ai_search", "annotate", "edit_text", "notes", "present"),
             pill=("page", "zoom", "fullscreen"),
         ),
         "menus": "more",
@@ -374,6 +386,7 @@ class ToolbarLayout:
         self.rail_box: OverflowBox | None = None
         self.pill: QFrame | None = None
         self.spec: dict = {}
+        self.left_out: frozenset[str] = frozenset()
         self.fullscreen = False
         self._pill_effect = None
         self._pill_anim = None
@@ -415,6 +428,15 @@ class ToolbarLayout:
             self._cursor_poll.stop()
             self.wake_pill()
 
+    def _left_out(self) -> frozenset[str]:
+        ask = getattr(self.tab, "inapplicable_commands", None)
+        return frozenset(ask()) if callable(ask) else frozenset()
+
+    def refresh_commands(self) -> None:
+        """Lays the toolbar out again if the commands that apply to the shown file changed."""
+        if self._left_out() != self.left_out:
+            self.apply()
+
     def effective_places(self) -> dict[str, str]:
         places = dict(self.spec["places"])
         if app_settings().value(RAIL_HIDDEN_KEY, False, type=bool):
@@ -422,6 +444,9 @@ class ToolbarLayout:
         if self.fullscreen and self.spec.get("fullscreen_pill"):
             for key in ("page", "zoom", "fullscreen"):
                 places[key] = PILL
+        for key in self.left_out:
+            if key in places:
+                places[key] = HIDDEN
         return places
 
     def _park(self) -> None:
@@ -444,6 +469,7 @@ class ToolbarLayout:
 
     def apply(self, name: str | None = None) -> None:
         self.spec = resolve(name)
+        self.left_out = self._left_out()
         self._park()
         places = self.effective_places()
         by_place: dict[str, list[str]] = {}

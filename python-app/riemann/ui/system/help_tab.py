@@ -201,6 +201,9 @@ TOPICS = [
                     "Markdown files open formatted, with maths typeset. Text files, logs and source code "
                     "open in the same kind of tab. Code is shown in colour when the optional Pygments "
                     "component is installed.",
+                    "To change a text, Markdown or code file, click Edit text in the reader's toolbar. "
+                    "Ctrl+S saves, and asks first, since saving replaces the file. Click Edit text again "
+                    "to see the page with your changes.",
                     "HTML files open in the browser. Any other file opens as its bytes, read-only. Riemann "
                     "never runs a file: programs get a warning, and no way to open them elsewhere.",
                 ],
@@ -502,7 +505,7 @@ SHORTCUTS = [
             (("Ctrl+Alt+L",), "Reading ruler: dims every line but the one you're reading"),
             (("Alt+Down", "Alt+Up"), "Move the reading ruler down or up a line"),
             (("Shift+F5",), "Presentation mode"),
-            (("Ctrl+S",), "Save a copy with your annotations"),
+            (("Ctrl+S",), "Save a copy with your annotations, or save an edited text file (it asks first)"),
             (("Ctrl+Shift+S",), "Add or remove a password"),
             (("Ctrl+R", "Ctrl+Shift+R"), "Rotate the view clockwise or anticlockwise"),
             (("Ctrl+P",), "Print"),

@@ -123,6 +123,9 @@ class DummyReaderTab(QWidget):
     def resolve_page_edits(self):
         return True
 
+    def has_unsaved_page_edits(self):
+        return bool(getattr(self, "edit_scratch", None))
+
 
 
 class DummyPreviewReaderTab(DummyReaderTab):

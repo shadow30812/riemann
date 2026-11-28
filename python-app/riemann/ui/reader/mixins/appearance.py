@@ -94,6 +94,7 @@ class AppearanceMixin(ReaderHostBase):
             + menu_style(t)
         )
         self.sidebar_nav.update_theme(is_dark)
+        self.text_editor.apply_theme(t)
 
         fg = t["text"]
         checked_bg = t["accent_soft"]

@@ -595,9 +595,11 @@ class InputMixin(ReaderHostBase):
                     menu = QMenu(source)
                     copy_action = menu.addAction("Copy Text")
                     search_action = menu.addAction("Search Web")
-                    menu.addSeparator()
-                    replace_action = menu.addAction("Replace Text…")
-                    redact_action = menu.addAction("Mark for Redaction")
+                    replace_action = redact_action = None
+                    if not self.converted_pdf:
+                        menu.addSeparator()
+                        replace_action = menu.addAction("Replace Text…")
+                        redact_action = menu.addAction("Mark for Redaction")
 
                     action = menu.exec(event.globalPos())
 
@@ -606,9 +608,9 @@ class InputMixin(ReaderHostBase):
                         self.show_toast("Copied text to clipboard! 📋")
                     elif action == search_action:
                         self._search_web_for_selected_text(self.current_selected_text)
-                    elif action == redact_action:
+                    elif action is not None and action == redact_action:
                         self.mark_selection_for_redaction()
-                    elif action == replace_action:
+                    elif action is not None and action == replace_action:
                         self.replace_selected_text()
                 return True
 

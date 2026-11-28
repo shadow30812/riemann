@@ -115,11 +115,42 @@ from ...threads import release, track
 from ..render_worker import PAGE_CACHE, PageRenderWorker
 from ..utils import generate_document_html, generate_markdown_html, generate_text_html
 from .host import ReaderHostBase
+from .text_edit import editable_reason
 
 TEXT_VIEW_LIMIT = 20 * 1024 * 1024
 SET_HTML_LIMIT = 1_900_000
 TEXT_VIEW_FOLDER = "text-view"
 OFFICE_POLL_MS = 2000
+
+PDF_ONLY = frozenset({"edit_text"})
+CONVERTED_LEFT_OUT = PDF_ONLY | {"annotate", "pages", "sign", "secure_export", "rename", "export", "cite"}
+WEB_PAGE_LEFT_OUT = frozenset(
+    {
+        "back",
+        "forward",
+        "page",
+        "ai_search",
+        "annotate",
+        "read_aloud",
+        "snip",
+        "cite",
+        "ocr",
+        "present",
+        "pages",
+        "rotate",
+        "rotate_ccw",
+        "reflow",
+        "facing",
+        "scroll_mode",
+        "autoscroll_up",
+        "autoscroll_down",
+        "export",
+        "rename",
+        "sign",
+        "secure_export",
+    }
+)
+EDITING_LEFT_OUT = frozenset({"zoom", "search", "print"})
 
 
 class DocumentLoadWorker(QThread):
@@ -271,7 +302,9 @@ class DocumentMixin(ReaderHostBase):
         self.text_document = False
         self._forget_conversion()
         self._drop_text_page_file()
+        self._leave_text_editor()
         self._update_protect_button()
+        self._update_commands()
         self._replace_page_renderer(PageRenderer(doc, self._load_source, self._load_password))
         self.current_signatures = []
         self.signature_appearances = {}
@@ -408,6 +441,8 @@ class DocumentMixin(ReaderHostBase):
         """
         if not self.current_path:
             return
+        if self.text_editor.modified and not self.resolve_page_edits():
+            return
 
         if not os.path.exists(self.current_path):
             ret = QMessageBox.question(
@@ -512,9 +547,9 @@ class DocumentMixin(ReaderHostBase):
         self.view_mode = ViewMode.REFLOW
         if hasattr(self.window(), "_update_window_title"):
             self.window()._update_window_title()
-        self.btn_facing.setEnabled(False)
-        self.btn_ocr.setEnabled(False)
+        self._leave_text_editor()
         self._update_protect_button()
+        self._update_commands()
 
     def _convert_office(self, path: str) -> None:
         """
@@ -547,8 +582,10 @@ class DocumentMixin(ReaderHostBase):
         web_view = self._get_or_create_web_view()
         self._drop_text_page_file()
         web_view.setHtml(generate_document_html("", self.theme_mode != 0, message))
+        self._leave_text_editor()
         self.stack.setCurrentIndex(1)
         self.view_mode = ViewMode.REFLOW
+        self._update_commands()
         if hasattr(self.window(), "_update_window_title"):
             self.window()._update_window_title()
 
@@ -713,6 +750,7 @@ class DocumentMixin(ReaderHostBase):
             self.sidebar_nav.show_sections(list(self._document_sections))
             self._set_sidebar_visible(self.settings.value(SIDEBAR_VISIBLE_KEY, False, type=bool))
         self._render_text_page()
+        self._update_commands()
 
     def _on_convert_failed(self, path: str, message: str) -> None:
         if path != self.current_path or not self.text_document:
@@ -777,6 +815,85 @@ class DocumentMixin(ReaderHostBase):
             f.write(page)
         web_view.load(QUrl.fromLocalFile(self._text_page_file))
 
+    def inapplicable_commands(self) -> frozenset[str]:
+        """The toolbar commands that do nothing for the file shown; the toolbar leaves them out."""
+        if self.current_doc is not None:
+            return CONVERTED_LEFT_OUT if self.converted_pdf else PDF_ONLY
+        left_out = set(WEB_PAGE_LEFT_OUT)
+        if not self._document_sections:
+            left_out.add("sidebar")
+        if self.text_editing():
+            left_out |= EDITING_LEFT_OUT
+        elif not self.text_document or self._converter_kind or editable_reason(self.current_path or ""):
+            left_out.add("edit_text")
+        return frozenset(left_out)
+
+    def _update_commands(self) -> None:
+        layout = getattr(self, "toolbar_layout", None)
+        if layout is not None:
+            layout.refresh_commands()
+
+    def text_editing(self) -> bool:
+        return self.stack.currentWidget() is self.text_editor.widget
+
+    def toggle_text_editing(self, *_) -> None:
+        """Switches a text file between its page and the editor; leaving the editor asks about changes."""
+        if self.text_editing():
+            self.stop_text_editing()
+        else:
+            self.start_text_editing()
+
+    def start_text_editing(self) -> bool:
+        reason = "Only text files can be edited." if not self.text_document or self._converter_kind else ""
+        reason = reason or self.text_editor.open(self.current_path or "")
+        if reason:
+            self.btn_edit_text.setChecked(False)
+            self.show_toast(reason)
+            return False
+        if self.search_bar.isVisible():
+            self.toggle_search_bar()
+        self.stack.setCurrentWidget(self.text_editor.widget)
+        self.text_editor.widget.show()
+        self.text_editor.widget.setFocus()
+        self.btn_edit_text.setChecked(True)
+        self.btn_edit_text.setToolTip("Stop editing and show the page")
+        self._update_commands()
+        return True
+
+    def stop_text_editing(self) -> bool:
+        """Back to the page, rendered from the file; False when the person kept editing."""
+        if not self.text_editing():
+            return True
+        if not self.text_editor.resolve():
+            self.btn_edit_text.setChecked(True)
+            return False
+        self._leave_text_editor()
+        self.stack.setCurrentIndex(1)
+        try:
+            self._render_text_page()
+        except OSError as e:
+            log.warning("Could not read %s: %s", self.current_path, e)
+        self._update_commands()
+        return True
+
+    def _leave_text_editor(self) -> None:
+        self.text_editor.close()
+        self.btn_edit_text.setChecked(False)
+        self.btn_edit_text.setToolTip("Edit this text file")
+        if self.text_editing():
+            self.stack.setCurrentIndex(1)
+
+    def _on_text_saved(self, path: str) -> None:
+        try:
+            self._loaded_mtime = os.path.getmtime(path)
+        except OSError:
+            self._loaded_mtime = None
+        if path != self.current_path:
+            self.current_path = path
+            self._update_tab_title(os.path.basename(path))
+            if hasattr(self.window(), "_update_window_title"):
+                self.window()._update_window_title()
+
     def _drop_text_page_file(self) -> None:
         page_file, self._text_page_file = self._text_page_file, None
         if page_file:
@@ -795,6 +912,9 @@ class DocumentMixin(ReaderHostBase):
             return
         if self.converted_pdf:
             self.save_converted_pdf()
+            return
+        if self.text_editing():
+            self.text_editor.save()
             return
         if self.text_document:
             self.save_page_as_pdf()

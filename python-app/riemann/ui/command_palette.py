@@ -102,10 +102,13 @@ def menu_commands(menubar) -> list[Command]:
 def toolbar_commands(tab: QWidget, group: str) -> list[Command]:
     out: list[Command] = []
     seen = set()
+    left_out = getattr(getattr(tab, "toolbar_layout", None), "left_out", frozenset())
     for button in tab.findChildren(QAbstractButton):
         tip = button.toolTip().strip()
         placed = button.property("riemannCommand") is not None
         if not tip or not button.isEnabled() or not (placed or button.isVisibleTo(tab)):
+            continue
+        if button.property("riemannCommand") in left_out:
             continue
         title, keys = _clean(tip.split("\n")[0])
         if title and title not in seen:

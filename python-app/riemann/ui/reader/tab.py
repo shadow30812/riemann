@@ -3,7 +3,7 @@ Reader Tab Component.
 
 ReaderTab combines the mixins in mixins/ and owns the parts that are classes
 of their own (the reading ruler, read aloud, citation cards, form saving,
-document metadata and text search). Each part gets what it needs as
+document metadata, text search and the text editor). Each part gets what it needs as
 functions in its constructor and reports through signals; __init__ connects
 those signals to the reader's widgets.
 
@@ -67,6 +67,7 @@ from .mixins.ruler import ReadingRuler
 from .mixins.search import PageSearch
 from .mixins.selection import SelectionMixin
 from .mixins.signatures import SignaturesMixin
+from .mixins.text_edit import TextEditor
 from .mixins.toolbar import ToolbarMixin
 from .notes import notes_path_for
 from .render_worker import PageRenderWorker
@@ -186,8 +187,13 @@ class ReaderTab(
         self.metadata.renaming.connect(lambda _old: self._get_annotation_path())
         self.metadata.renamed.connect(self._on_renamed)
 
+        self.text_editor = TextEditor(self)
+        self.text_editor.toast.connect(self.show_toast)
+        self.text_editor.saved.connect(self._on_text_saved)
+
         self._init_backend()
         self.setup_ui()
+        self.stack.addWidget(self.text_editor.widget)
         self.apply_theme()
         self._setup_scroller()
 

@@ -94,7 +94,8 @@ class PagesMixin(ReaderHostBase):
         return self.edit_scratch or self.converted_pdf or self.current_path or ""
 
     def has_unsaved_page_edits(self) -> bool:
-        return bool(self.edit_scratch)
+        """Page edits, or changes to a text file, that wait for Save."""
+        return bool(self.edit_scratch) or self.text_editor.modified
 
     def _start_scratch(self) -> str:
         self.flush_annotations_to_pdf()
@@ -185,6 +186,8 @@ class PagesMixin(ReaderHostBase):
 
     def resolve_page_edits(self) -> bool:
         """Asks whether to save edits that wait for Save; False when the user cancels."""
+        if self.text_editor.modified:
+            return self.text_editor.resolve()
         if not self.edit_scratch:
             return True
         box = QMessageBox(self)
