@@ -517,7 +517,7 @@ SHORTCUTS = [
         [
             (("F5", "Ctrl+R"), "Reload"),
             (("Ctrl+Shift+R",), "Reload without the cache"),
-            (("F6",), "Go to the address bar"),
+            (("F6",), "Go to the address bar (a file's path there opens the file)"),
             (("Ctrl+F",), "Find words"),
             (("Ctrl+=", "Ctrl++"), "Zoom in"),
             (("Ctrl+-", "Ctrl+_"), "Zoom out"),

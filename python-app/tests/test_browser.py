@@ -451,6 +451,33 @@ def test_browser_tab_navigate(mock_injector, qtbot, webengine):
 
 
 @patch("riemann.ui.browser.tab.ScriptInjector")
+def test_a_local_path_in_the_address_bar_opens_the_file(mock_injector, qtbot, webengine, tmp_path):
+    page = tmp_path / "my page.html"
+    page.write_text("<p>hi</p>")
+    pdf = tmp_path / "paper.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n")
+    tab = webengine.tab()
+    qtbot.addWidget(tab)
+    tab.web.load = MagicMock()
+    window = MagicMock()
+    tab.window = lambda: window
+
+    for text in (str(page), QUrl.fromLocalFile(str(page)).toString()):
+        tab.txt_url.setText(text)
+        tab.navigate_to_url()
+        tab.web.load.assert_called_with(QUrl.fromLocalFile(str(page)))
+    tab.txt_url.setText(f'"{pdf}"')
+    tab.navigate_to_url()
+    window._open_document.assert_called_once_with(str(pdf))
+
+    tab.web.load.reset_mock()
+    tab.txt_url.setText(str(tmp_path / "gone.html"))
+    tab.navigate_to_url()
+    tab.web.load.assert_not_called()
+    assert tab.lbl_toast.text() == "File not found on disk."
+
+
+@patch("riemann.ui.browser.tab.ScriptInjector")
 def test_f_toggles_full_screen_on_a_local_file_only(mock_injector, qtbot, webengine, tmp_path):
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QKeyEvent

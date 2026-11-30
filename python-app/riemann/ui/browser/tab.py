@@ -29,6 +29,11 @@ puts a plate behind an icon in the theme it would vanish in.
 eventFilter: The tab is closing: its view is gone but children still report
 events.
 
+navigate_to_url: a file: address or a path (absolute, or starting with ~) in
+the address bar opens that file in Riemann rather than searching for it. An
+HTML file loads in this tab; any other file opens as a document
+(_open_document), which picks the reader or viewer for it.
+
 keyPressEvent: keys the page did not use come to the tab (QtWebEngine hands
 unhandled keys to the view's parent). On a local file, F toggles full screen
 as in the reader; on web pages F is left alone, since sites use it.
@@ -72,6 +77,7 @@ from PySide6.QtWidgets import (
 from ...core import permissions
 from ...core.assets import icon_path
 from ...core.captions_server import CaptionsServer
+from ...core.doctypes import document_kind
 from ...core.log import log
 from ...core.settings import (
     HOMEPAGE_LINKS_KEY,
@@ -124,6 +130,16 @@ def _os_display_name() -> str:
         import getpass
 
         return getpass.getuser()
+
+
+def local_address(text: str) -> QUrl | None:
+    """The file address that text names, or None when text is not a local path."""
+    text = text.strip().strip('"').strip("'")
+    if text.lower().startswith("file:"):
+        url = QUrl(text)
+        return url if url.isLocalFile() else None
+    path = os.path.expanduser(text)
+    return QUrl.fromLocalFile(path) if os.path.isabs(path) else None
 
 
 def homepage_icon_tones(links_json: str, cached_icons: dict) -> dict:
@@ -561,6 +577,10 @@ class BrowserTab(ChromeMixin, QWidget):
         text = self.txt_url.text().strip()
         if not text:
             return
+        local = local_address(text)
+        if local is not None:
+            self._open_local(local)
+            return
         url = QUrl(
             text
             if text.startswith("http") or ("." in text and " " not in text)
@@ -569,6 +589,15 @@ class BrowserTab(ChromeMixin, QWidget):
         if not url.scheme():
             url.setScheme("https")
         self.web.load(url)
+
+    def _open_local(self, url: QUrl) -> None:
+        path = url.toLocalFile()
+        if not os.path.isfile(path):
+            self.show_toast("File not found on disk.")
+        elif document_kind(path) == "html":
+            self.web.load(url)
+        elif hasattr(self.window(), "_open_document"):
+            self.window()._open_document(path)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         url = self.web.url()
