@@ -28,6 +28,10 @@ puts a plate behind an icon in the theme it would vanish in.
 
 eventFilter: The tab is closing: its view is gone but children still report
 events.
+
+keyPressEvent: keys the page did not use come to the tab (QtWebEngine hands
+unhandled keys to the view's parent). On a local file, F toggles full screen
+as in the reader; on web pages F is left alone, since sites use it.
 """
 
 import base64
@@ -50,7 +54,7 @@ from PySide6.QtCore import (
     QTimer,
     QUrl,
 )
-from PySide6.QtGui import QIcon, QImage
+from PySide6.QtGui import QIcon, QImage, QKeyEvent
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
@@ -565,6 +569,20 @@ class BrowserTab(ChromeMixin, QWidget):
         if not url.scheme():
             url.setScheme("https")
         self.web.load(url)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        url = self.web.url()
+        if (
+            event.key() == Qt.Key.Key_F
+            and event.modifiers() == Qt.KeyboardModifier.NoModifier
+            and url.isLocalFile()
+            and not is_local_homepage(url)
+            and hasattr(self.window(), "toggle_reader_fullscreen")
+        ):
+            self.window().toggle_reader_fullscreen()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _update_url_bar(self, url: QUrl) -> None:
         s_url = url.toString()

@@ -528,6 +528,7 @@ SHORTCUTS = [
             (("Ctrl+G",), "Video speed control"),
             (("Ctrl+M",), "Music mode"),
             (("F12", "Ctrl+Shift+I"), "Developer tools"),
+            (("F",), "Full screen, on an HTML file from your computer"),
         ],
     ),
     (

@@ -451,6 +451,25 @@ def test_browser_tab_navigate(mock_injector, qtbot, webengine):
 
 
 @patch("riemann.ui.browser.tab.ScriptInjector")
+def test_f_toggles_full_screen_on_a_local_file_only(mock_injector, qtbot, webengine, tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+
+    tab = webengine.tab()
+    qtbot.addWidget(tab)
+    window = MagicMock()
+    tab.window = lambda: window
+    press = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F, Qt.KeyboardModifier.NoModifier)
+
+    tab.web.url = lambda: QUrl("https://example.com")
+    tab.keyPressEvent(press)
+    window.toggle_reader_fullscreen.assert_not_called()
+    tab.web.url = lambda: QUrl.fromLocalFile(str(tmp_path / "page.html"))
+    tab.keyPressEvent(press)
+    window.toggle_reader_fullscreen.assert_called_once()
+
+
+@patch("riemann.ui.browser.tab.ScriptInjector")
 def test_browser_tab_toast(mock_injector, qtbot, webengine):
     tab = webengine.tab()
     qtbot.addWidget(tab)

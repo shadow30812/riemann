@@ -303,3 +303,15 @@ def test_a_text_page_zooms_by_size_only_and_leaves_the_pdf_zoom_alone(reader, tm
     QCoreApplication.processEvents()
     assert zoom_items(reader)[:3] == ["Auto Fit", "Fit Width", "Fit Height"]
     assert reader.zoom_mode == ZoomMode.FIT_WIDTH
+
+
+def test_f_toggles_full_screen_on_a_text_page(reader, tmp_path):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QKeyEvent
+
+    path = tmp_path / "page.md"
+    path.write_text("# hi\n")
+    show(reader, path)
+    reader.toggle_reader_fullscreen = MagicMock()
+    reader.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_F, Qt.KeyboardModifier.NoModifier))
+    reader.toggle_reader_fullscreen.assert_called_once()

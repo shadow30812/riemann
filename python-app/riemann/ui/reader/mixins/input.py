@@ -654,6 +654,11 @@ class InputMixin(ReaderHostBase):
             event.accept()
             return
 
+        if mod == Qt.KeyboardModifier.NoModifier and key == Qt.Key.Key_F:
+            self.toggle_reader_fullscreen()
+            event.accept()
+            return
+
         if mod == Qt.KeyboardModifier.NoModifier and not self.text_document:
             if key == Qt.Key.Key_R:
                 self.toggle_view_mode()
@@ -677,11 +682,6 @@ class InputMixin(ReaderHostBase):
                 return
             elif key == Qt.Key.Key_H:
                 self.apply_zoom_string("Fit Height")
-                event.accept()
-                return
-
-            elif key == Qt.Key.Key_F:
-                self.toggle_reader_fullscreen()
                 event.accept()
                 return
 
