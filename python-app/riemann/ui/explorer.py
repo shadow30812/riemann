@@ -1,6 +1,11 @@
 """
 Notes:
 
+FileExplorerPanel: hidden files and folders (names starting with a dot, and
+on Windows those marked hidden) are left out unless the eye button in the
+header, or Show Hidden Files in the right-click menu, turns them on. The
+choice is kept in SHOW_HIDDEN_FILES_KEY for every window.
+
 __init__: Set by the per-tab theme toggle (N); None follows the interface
 theme.
 """
@@ -35,7 +40,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.assets import icon_path
-from ..core.settings import FAVOURITE_FOLDERS_KEY, favourites_settings
+from ..core.settings import FAVOURITE_FOLDERS_KEY, SHOW_HIDDEN_FILES_KEY, app_settings, favourites_settings
 from .file_icons import BLANK_ICON, name_icon
 from .palette import FONT_STACK, GridCanvas, path_row, short_folder, tinted_icon, tinted_pixmap, tokens
 
@@ -103,14 +108,22 @@ class FileExplorerPanel(QWidget):
         self.btn_collapse.setToolTip("Collapse the folder view (Ctrl+Shift+F)")
         self.btn_collapse.clicked.connect(self.collapse_requested.emit)
 
+        self.btn_hidden = QToolButton(self.header)
+        self.btn_hidden.setAutoRaise(True)
+        self.btn_hidden.setCheckable(True)
+        self.btn_hidden.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_hidden.toggled.connect(self.set_show_hidden)
+
         self.header_layout.addWidget(self.lbl_folder_icon)
         self.header_layout.addWidget(self.lbl_folder_title, 1)
+        self.header_layout.addWidget(self.btn_hidden)
         self.header_layout.addWidget(self.btn_collapse)
         self.layout.addWidget(self.header)
 
         self.model = QFileSystemModel()
         self.model.setRootPath("")
-        self.model.setFilter(QDir.Filter.NoDotAndDotDot | QDir.Filter.AllEntries)
+        self.show_hidden = app_settings().value(SHOW_HIDDEN_FILES_KEY, False, type=bool)
+        self.model.setFilter(self._filter())
 
         self.proxy = FileIconProxyModel(self, dark_mode)
         self.proxy.setSourceModel(self.model)
@@ -131,7 +144,31 @@ class FileExplorerPanel(QWidget):
 
         self.layout.addWidget(self.tree, 1)
         self.current_path = ""
+        self.btn_hidden.setChecked(self.show_hidden)
         self.update_theme(dark_mode)
+
+    def _filter(self) -> QDir.Filter:
+        entries = QDir.Filter.NoDotAndDotDot | QDir.Filter.AllEntries
+        return entries | QDir.Filter.Hidden if self.show_hidden else entries
+
+    def set_show_hidden(self, on: bool) -> None:
+        """Shows or leaves out hidden files and folders, and remembers the choice."""
+        on = bool(on)
+        if self.btn_hidden.isChecked() != on:
+            self.btn_hidden.setChecked(on)
+            return
+        self._style_hidden_button()
+        if on == self.show_hidden:
+            return
+        self.show_hidden = on
+        self.model.setFilter(self._filter())
+        app_settings().setValue(SHOW_HIDDEN_FILES_KEY, on)
+
+    def _style_hidden_button(self) -> None:
+        t = tokens(self.dark_mode)
+        on = self.btn_hidden.isChecked()
+        self.btn_hidden.setToolTip("Hide hidden files and folders" if on else "Show hidden files and folders")
+        self.btn_hidden.setIcon(tinted_icon("eye" if on else "eye-off", t["accent"] if on else t["muted"], 16))
 
     def set_path(self, path: str):
         self.current_path = path
@@ -156,6 +193,7 @@ class FileExplorerPanel(QWidget):
         )
         self.lbl_folder_icon.setPixmap(tinted_pixmap("folder", t["accent"], 16))
         self.btn_collapse.setIcon(tinted_icon("chevron-left", t["muted"], 16))
+        self._style_hidden_button()
         self.tree.setStyleSheet(
             "QTreeView "
             f"{{ background-color: {t['canvas']}; color: {t['text']}; border: none; outline: none; padding: 4px; }} "
@@ -200,9 +238,16 @@ class FileExplorerPanel(QWidget):
             act_preview = menu.addAction("Open in Preview Mode")
         menu.addSeparator()
         menu.addMenu(build_open_with_menu(menu, path, "Open in External Application ↗"))
+        menu.addSeparator()
+        act_hidden = menu.addAction("Show Hidden Files")
+        act_hidden.setCheckable(True)
+        act_hidden.setChecked(self.show_hidden)
         action = menu.exec(self.tree.viewport().mapToGlobal(pos))
 
         if action is None:
+            return
+        if action == act_hidden:
+            self.set_show_hidden(act_hidden.isChecked())
             return
         if action == act_full:
             self.file_double_clicked.emit(path)

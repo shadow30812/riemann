@@ -407,6 +407,8 @@ TOPICS = [
                     "it in a temporary tab, and double-click it to open it for good.",
                     "Ctrl+Shift+F hides or shows the tree, and Ctrl+K then F closes the folder. "
                     "Workspaces (Ctrl+Shift+E) lists your favourite and recent folders.",
+                    "Hidden files and folders, whose names start with a dot, are left out of the tree. "
+                    "The eye button at the top of the tree shows them, and clicking it again hides them.",
                 ],
             ),
             (

@@ -70,6 +70,7 @@ HOMEPAGE_NAME_KEY = "homepage/custom_name"
 NOTES_VISIBLE_KEY = "reader/notes_visible"
 SIDEBAR_VISIBLE_KEY = "reader/sidebar_visible"
 SIDEBAR_MODE_KEY = "reader/sidebar_mode"
+SHOW_HIDDEN_FILES_KEY = "explorer/show_hidden"
 OFFICE_PATH_KEY = "office/libreoffice_path"
 OFFICE_ASK_KEY = "office/ask_to_install"
 
