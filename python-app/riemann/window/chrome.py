@@ -3,6 +3,14 @@ Window chrome: title, toasts, full screen and auto-hiding controls, themes, the 
 
 Part of RiemannWindow (riemann/app.py), split out by concern; the methods use
 the window's attributes freely, as they did when they lived in one class.
+
+toggle_reader_fullscreen: going full screen (F on a PDF, a text page or a
+local HTML file, or F11) collapses the folder view too, so the document
+fills the screen, and exit_fullscreen opens it again at its width. Only a
+folder view that full screen collapsed comes back: one the person collapsed
+or closed themselves stays as they left it. A web page's own full screen
+(F on YouTube) has a window of its own (ui/browser/fullscreen.py) and needs
+none of this.
 """
 
 import os
@@ -132,6 +140,7 @@ class ChromeMixin:
         self.menuBar().show()
         self._restore_tab_bars()
         self._set_tabs_toolbar_visible(True)
+        self._restore_folder_view()
 
         if getattr(self, "_was_maximized", False):
             self.showMaximized()
@@ -151,6 +160,7 @@ class ChromeMixin:
         if state == 0:
             self._fullscreen_state = 1
             self._was_maximized = self.isMaximized()
+            self._collapse_folder_view()
             self.menuBar().hide()
             self.tabs_main.tabBar().hide()
             self.tabs_side.tabBar().hide()
@@ -169,6 +179,22 @@ class ChromeMixin:
         else:
             self.exit_fullscreen()
         self._update_floating_fs_btn_icon()
+
+    def _collapse_folder_view(self) -> None:
+        self._folder_view_collapsed_for_fullscreen = False
+        if getattr(self, "is_folder_session_active", False) and self.explorer_panel.isVisible():
+            self.toggle_folder_view()
+            self._folder_view_collapsed_for_fullscreen = True
+
+    def _restore_folder_view(self) -> None:
+        collapsed = getattr(self, "_folder_view_collapsed_for_fullscreen", False)
+        self._folder_view_collapsed_for_fullscreen = False
+        if (
+            collapsed
+            and getattr(self, "is_folder_session_active", False)
+            and not self.explorer_panel.isVisible()
+        ):
+            self.toggle_folder_view()
 
     def _set_tabs_toolbar_visible(self, visible: bool) -> None:
         """Shows or hides the toolbar of every tab."""

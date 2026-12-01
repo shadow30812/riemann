@@ -865,6 +865,27 @@ def test_collapse_tabs_hides_both_strips_and_survives_fullscreen(qtbot):
     assert not window.btn_collapse_tabs.isChecked()
 
 
+def test_full_screen_collapses_the_folder_view_and_brings_it_back(qtbot, tmp_path):
+    window = RiemannWindow(incognito=False, restore_session=False)
+    qtbot.addWidget(window)
+    window.show()
+    window.open_folder(str(tmp_path))
+    assert window.explorer_panel.isVisible()
+
+    window.toggle_reader_fullscreen()
+    assert not window.explorer_panel.isVisible()
+    assert window.is_folder_session_active
+    assert not window.action_toggle_folder.isChecked()
+    window.exit_fullscreen()
+    assert window.explorer_panel.isVisible()
+    assert window.action_toggle_folder.isChecked()
+
+    window.toggle_folder_view()
+    window.toggle_reader_fullscreen()
+    window.exit_fullscreen()
+    assert not window.explorer_panel.isVisible()
+
+
 def test_frozen_build_never_uses_itself_as_the_venv_python():
     """A packaged Riemann is sys.executable, and Nuitka refuses '-m venv' on itself."""
     import sys
