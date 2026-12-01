@@ -16,7 +16,17 @@ releases its profile at exit crashed the interpreter after the tests passed.
 Before that, every tracked or released worker is asked to stop and waited for,
 and the render threads are stopped: a worker parented to a reader inside a
 window (the metadata lookup, still inside a web request) aborted the process
-when the window was deleted under it.
+when the window was deleted under it. delete_widgets first stops the widgets'
+timers and lets queued events run, then waits: a reader whose document
+finished loading during the deletion started its metadata lookup after the
+wait, and the window was deleted with that lookup running.
+
+_no_internet: tests never reach a host other than this computer. requests
+refuses any other address at once with ConnectionError, which the workers
+that look things up online already handle. A reader opening a real paper
+(the corpus has arXiv ids in it) otherwise asked Crossref and OpenAlex for
+its details during the tests, slowing them down and keeping the lookup
+running into the end of the session.
 
 qtbot (fallback when pytest-qt is missing): addWidget remembers the widget, and
 teardown stops its timers and hides it. Windows left polling (the mini player
@@ -66,13 +76,17 @@ def delete_widgets(app, widgets):
     from riemann.ui.reader.render_worker import stop_all_render_workers
     from riemann.ui.threads import wait_for_released
 
+    for widget in widgets:
+        if shiboken6.isValid(widget):
+            for timer in widget.findChildren(QTimer):
+                timer.stop()
+    for _ in range(3):
+        app.processEvents()
     wait_for_released()
     stop_all_render_workers()
     for widget in widgets:
         if not shiboken6.isValid(widget):
             continue
-        for timer in widget.findChildren(QTimer):
-            timer.stop()
         cleanup = getattr(widget, "cleanup", None)
         if callable(cleanup) and getattr(widget, "current_path", None) is not None:
             try:
@@ -83,6 +97,28 @@ def delete_widgets(app, widgets):
     for _ in range(3):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         app.processEvents()
+
+
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _no_internet():
+    import urllib.parse
+
+    import requests
+
+    send = requests.Session.send
+
+    def local_only(self, request, **kwargs):
+        host = urllib.parse.urlsplit(request.url).hostname or ""
+        if host not in LOCAL_HOSTS:
+            raise requests.ConnectionError(f"Tests may not reach {host}")
+        return send(self, request, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(requests.Session, "send", local_only)
+        yield
 
 
 @pytest.fixture(scope="session", autouse=True)
