@@ -199,8 +199,8 @@ TOPICS = [
                 "Text files",
                 [
                     "Markdown files open formatted, with maths typeset. Text files, logs and source code "
-                    "open in the same kind of tab. Code is shown in colour when the optional Pygments "
-                    "component is installed.",
+                    "open in the same kind of tab. Code is shown in colour, both on the page and while "
+                    "you edit it.",
                     "To change a text, Markdown or code file, click Edit text in the reader's toolbar. "
                     "Ctrl+S saves, and asks first, since saving replaces the file. Click Edit text again "
                     "to see the page with your changes.",

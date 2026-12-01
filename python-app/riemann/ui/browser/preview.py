@@ -9,7 +9,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..palette import tokens
-from ..reader.utils import render_markdown_safely
+from ..reader.utils import highlighted_code, render_markdown_safely, syntax_css
 
 
 class PreviewTextTab(QWidget):
@@ -18,8 +18,8 @@ class PreviewTextTab(QWidget):
 
     Everything is drawn by QTextBrowser, so no Chromium process is started:
     Markdown is rendered to rich text, HTML is shown with its markup and
-    local images (scripts never run), and other text files get syntax
-    highlighting when Pygments is available.
+    local images (scripts never run), and code is coloured by
+    core/syntax.py.
     """
 
     MAX_BYTES = 2 * 1024 * 1024
@@ -124,28 +124,10 @@ class PreviewTextTab(QWidget):
         return content
 
     def _code_html(self, text: str, path: str) -> str:
-        import html as html_lib
-
-        try:
-            from pygments import highlight
-            from pygments.formatters import HtmlFormatter
-            from pygments.lexers import TextLexer, get_lexer_for_filename
-
-            try:
-                lexer = get_lexer_for_filename(path, stripnl=False)
-            except Exception:
-                lexer = TextLexer()
-            formatter = HtmlFormatter(
-                noclasses=True,
-                nobackground=True,
-                style="monokai" if self.dark_mode else "default",
-            )
-            body = highlight(text, lexer, formatter)
-        except Exception:
-            body = f"<pre>{html_lib.escape(text)}</pre>"
+        body = highlighted_code(text, path)
         return (
-            f"<html><head><style>{self._page_css()} pre {{ font-size: 13px; }}</style>"
-            f"</head><body>{body}</body></html>"
+            f"<html><head><style>{self._page_css()} pre {{ font-size: 13px; }}"
+            f"{syntax_css(self.dark_mode)}</style></head><body>{body}</body></html>"
         )
 
     def _on_anchor_clicked(self, url: QUrl) -> None:

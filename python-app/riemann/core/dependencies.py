@@ -511,7 +511,7 @@ class DependenciesDialog(QDialog):
             "Pandas (Data Parsing)": "pandas",
             "YT-DLP (Video Streaming Engine)": "yt-dlp",
             "Deno (runs YouTube's challenge solver)": "deno",
-            "Pygments (Markdown Syntax)": "Pygments",
+            "Pygments (More Code Languages)": "Pygments",
             "Faster-Whisper (Live Captions)": "faster-whisper",
         }
 

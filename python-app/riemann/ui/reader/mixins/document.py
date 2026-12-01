@@ -19,7 +19,7 @@ and metadata extraction; that is what keeps them light.
 
 _show_text_document: Markdown and other text files (core/doctypes.py decides
 which) are shown as one HTML page in the web view: Markdown rendered, other
-text highlighted by Pygments when it is installed. Files over TEXT_VIEW_LIMIT
+code coloured by core/syntax.py (utils.highlighted_code). Files over TEXT_VIEW_LIMIT
 are cut off with a note. QWebEngineView.setHtml refuses pages over 2 MB, so a
 bigger page is written to a file in the cache folder (one per tab, deleted
 with the tab) and loaded from there; such a page can't load KaTeX or the

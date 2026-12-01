@@ -19,6 +19,11 @@ are always dark, so only DARK["private"] is used. "success" and "warning" (with
 light values keep 4.5:1 contrast under white text, the dark ones under
 accent_text. The CSS files use none of these three.
 
+SYNTAX_DARK, SYNTAX_LIGHT and SYNTAX_CONTRAST colour source code, one entry
+per kind core/syntax.py names; syntax_colours picks the one for a token
+table. They are at least 4.5:1 on the dark and light surfaces, 7:1 on the
+high-contrast black. The CSS files don't use them.
+
 toast_style, link_tip_style, incognito_url_style, banner_style,
 overlay_style and scrollbar_style are the small stylesheets several widgets
 share. overlay_style
@@ -144,6 +149,60 @@ CONTRAST = {
     "glow": "rgba(95, 195, 255, 0.08)",
 }
 
+SYNTAX_DARK = {
+    "keyword": "#C792EA",
+    "type": "#FFCB6B",
+    "builtin": "#89DDFF",
+    "function": "#82AAFF",
+    "string": "#C3E88D",
+    "number": "#F78C6C",
+    "comment": "#9096A1",
+    "constant": "#F78C6C",
+    "decorator": "#89DDFF",
+    "variable": "#F07178",
+    "tag": "#F07178",
+    "attribute": "#FFCB6B",
+    "preprocessor": "#89DDFF",
+    "inserted": "#4CC38A",
+    "deleted": "#F07070",
+}
+
+SYNTAX_LIGHT = {
+    "keyword": "#7C3AED",
+    "type": "#9A5B00",
+    "builtin": "#0E7490",
+    "function": "#1D4ED8",
+    "string": "#127035",
+    "number": "#B4470F",
+    "comment": "#5F646C",
+    "constant": "#B4470F",
+    "decorator": "#0E7490",
+    "variable": "#BE123C",
+    "tag": "#BE123C",
+    "attribute": "#9A5B00",
+    "preprocessor": "#0E7490",
+    "inserted": "#16703C",
+    "deleted": "#C81E1E",
+}
+
+SYNTAX_CONTRAST = {
+    "keyword": "#DDB3FF",
+    "type": "#FFD866",
+    "builtin": "#7FE7FF",
+    "function": "#A8C8FF",
+    "string": "#B5F08A",
+    "number": "#FFB08A",
+    "comment": "#C4C8D0",
+    "constant": "#FFB08A",
+    "decorator": "#7FE7FF",
+    "variable": "#FFA3AD",
+    "tag": "#FFA3AD",
+    "attribute": "#FFD866",
+    "preprocessor": "#7FE7FF",
+    "inserted": "#4BE39A",
+    "deleted": "#FF8F8F",
+}
+
 _high_contrast = False
 
 CONTENT = {
@@ -202,6 +261,15 @@ def tokens(dark: bool) -> dict:
     if not dark:
         return LIGHT
     return CONTRAST if _high_contrast else DARK
+
+
+def syntax_colours(t: dict) -> dict:
+    """The code colours (one per core/syntax.py kind) that go with the theme tokens t."""
+    if t is LIGHT:
+        return SYNTAX_LIGHT
+    if t is CONTRAST:
+        return SYNTAX_CONTRAST
+    return SYNTAX_DARK
 
 
 def scrollbar_style(t: dict) -> str:

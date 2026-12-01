@@ -18,9 +18,10 @@ import markdown
 import markdown.treeprocessors
 import markdown.util
 
+from ...core import syntax
 from ...core.assets import asset_path
 from ...core.endpoints import JSDELIVR_NPM
-from ..palette import tokens
+from ..palette import syntax_colours, tokens
 
 KATEX_VERSION = "0.16.9"
 KATEX_CDN = f"{JSDELIVR_NPM}/katex@{KATEX_VERSION}/dist"
@@ -171,27 +172,30 @@ def generate_markdown_html(markdown_text: str, dark_mode: bool, note: str = "") 
 HIGHLIGHT_LIMIT = 1024 * 1024
 
 
-def highlighted_code(text: str, path: str, dark_mode: bool) -> str:
+def highlighted_code(text: str, path: str) -> str:
     """
-    text as a <pre> block, coloured by Pygments for path's language when
-    Pygments is installed and the text is under HIGHLIGHT_LIMIT characters
-    (highlighting runs on the UI thread), plain otherwise.
+    text as a <pre> block, its stretches classed by core/syntax.py kind
+    (sx-keyword, sx-string...) when the text is under HIGHLIGHT_LIMIT
+    characters (colouring runs on the UI thread), plain otherwise; syntax_css
+    gives the classes their colours.
     """
+    parts = []
+    pos = 0
     if len(text) <= HIGHLIGHT_LIMIT:
-        try:
-            from pygments import highlight
-            from pygments.formatters import HtmlFormatter
-            from pygments.lexers import TextLexer, get_lexer_for_filename
-        except ImportError:
-            pass
-        else:
-            try:
-                lexer = get_lexer_for_filename(path, stripnl=False)
-            except Exception:
-                lexer = TextLexer(stripnl=False)
-            formatter = HtmlFormatter(noclasses=True, nobackground=True, style="monokai" if dark_mode else "default")
-            return highlight(text, lexer, formatter)
-    return f"<pre>{html.escape(text)}</pre>"
+        for start, length, kind in syntax.spans(text, path):
+            parts.append(html.escape(text[pos:start]))
+            parts.append(f'<span class="sx-{kind}">{html.escape(text[start:start + length])}</span>')
+            pos = start + length
+    parts.append(html.escape(text[pos:]))
+    return f'<pre class="code">{"".join(parts)}</pre>'
+
+
+def syntax_css(dark_mode: bool) -> str:
+    """Colours for the classes highlighted_code puts on code, in the page theme."""
+    colours = syntax_colours(tokens(dark_mode))
+    rules = [f".sx-{kind} {{ color: {colour}; }}" for kind, colour in colours.items()]
+    rules.append(".sx-comment { font-style: italic; }")
+    return "\n".join(rules)
 
 
 def generate_document_html(body: str, dark_mode: bool, note: str = "") -> str:
@@ -211,7 +215,9 @@ def generate_document_html(body: str, dark_mode: bool, note: str = "") -> str:
 
 def generate_text_html(text: str, path: str, dark_mode: bool, note: str = "") -> str:
     """A plain text or source file as an HTML page in the same frame as Markdown; note is shown under it."""
-    body = highlighted_code(text, path, dark_mode)
+    body = highlighted_code(text, path)
     if note:
         body += f'<p class="riemann-note">{html.escape(note)}</p>'
-    return _document_page(body, dark_mode, extra_css="pre { font-size: 13px; line-height: 1.45; }")
+    return _document_page(
+        body, dark_mode, extra_css="pre { font-size: 13px; line-height: 1.45; }\n" + syntax_css(dark_mode)
+    )

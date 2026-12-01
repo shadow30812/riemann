@@ -26,6 +26,15 @@ shortcut wins over the focused widget unless the widget claims the key, which
 QPlainTextEdit doesn't do for those two; the editor claims them so they move
 its cursor.
 
+Code is coloured as it is typed (CodeHighlighter), with the same kinds and
+theme colours as the page (core/syntax.py, palette.syntax_colours). The whole
+text is tokenized again HIGHLIGHT_DELAY_MS after typing stops, since a
+comment or string opened on one line changes the lines after it; until then
+an edited line keeps the colours it had. Each line holds its spans as block
+user data. Texts over HIGHLIGHT_EDIT_LIMIT characters stay plain. Applying
+colours makes the document report a change too, which must not start
+another pass, so changes during a pass are ignored.
+
 TextEditor gets its parent widget and reports through signals:
 modified_changed(bool), saved(path) and toast(str).
 """
@@ -34,17 +43,20 @@ import os
 import tempfile
 from dataclasses import dataclass
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
-from PySide6.QtGui import QFontDatabase
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QFont, QFontDatabase, QSyntaxHighlighter, QTextBlockUserData, QTextCharFormat, QTextDocument
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QPlainTextEdit, QWidget
 
+from ....core import syntax
 from ....core.doctypes import document_kind
 from ....core.settings import app_settings, get_dialog_directory, save_last_directory
-from ...palette import menu_style, scrollbar_style
+from ...palette import menu_style, qcolor, scrollbar_style, syntax_colours
 
 EDIT_LIMIT = 5 * 1024 * 1024
 EDITABLE_KINDS = ("markdown", "text", "table")
 BOM = b"\xef\xbb\xbf"
+HIGHLIGHT_EDIT_LIMIT = 512 * 1024
+HIGHLIGHT_DELAY_MS = 250
 
 
 @dataclass
@@ -127,6 +139,82 @@ def write_text(path: str, text: str, newline: str = "\n", bom: bool = False) -> 
         raise
 
 
+class _BlockSpans(QTextBlockUserData):
+    def __init__(self, spans: list) -> None:
+        super().__init__()
+        self.spans = spans
+
+
+class CodeHighlighter(QSyntaxHighlighter):
+    def __init__(self, document: QTextDocument) -> None:
+        super().__init__(document)
+        self.path = ""
+        self._formats: dict = {}
+        self._busy = False
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.setInterval(HIGHLIGHT_DELAY_MS)
+        self._timer.timeout.connect(self.refresh)
+        document.contentsChange.connect(self._changed)
+
+    def set_colours(self, colours: dict) -> None:
+        self._formats = {}
+        for kind, colour in colours.items():
+            fmt = QTextCharFormat()
+            fmt.setForeground(qcolor(colour))
+            if kind == "comment":
+                fmt.setFontItalic(True)
+            elif kind == "keyword":
+                fmt.setFontWeight(QFont.Weight.DemiBold)
+            self._formats[kind] = fmt
+        self._apply()
+
+    def _changed(self, position: int, removed: int, added: int) -> None:
+        if not self._busy and self.path:
+            self._timer.start()
+
+    def refresh(self) -> None:
+        """Tokenizes the whole text again and recolours it."""
+        self._timer.stop()
+        doc = self.document()
+        text = doc.toRawText().replace("\u2029", "\n")
+        spans = syntax.spans(text, self.path) if self.path and len(text) <= HIGHLIGHT_EDIT_LIMIT else []
+        i = 0
+        block = doc.begin()
+        while block.isValid():
+            start = block.position()
+            end = start + block.length()
+            while i < len(spans) and spans[i][0] + spans[i][1] <= start:
+                i += 1
+            own = []
+            k = i
+            while k < len(spans) and spans[k][0] < end:
+                s, length, kind = spans[k]
+                first = max(s, start)
+                own.append((first - start, min(s + length, end) - first, kind))
+                k += 1
+            block.setUserData(_BlockSpans(own))
+            block = block.next()
+        self._apply()
+
+    def _apply(self) -> None:
+        self._busy = True
+        try:
+            self.rehighlight()
+        finally:
+            self._busy = False
+
+    def highlightBlock(self, text: str) -> None:
+        data = self.currentBlockUserData()
+        if not isinstance(data, _BlockSpans):
+            return
+        size = len(text)
+        for start, length, kind in data.spans:
+            fmt = self._formats.get(kind)
+            if fmt is not None and start < size:
+                self.setFormat(start, min(length, size - start), fmt)
+
+
 class TextEditor(QObject):
     modified_changed = Signal(bool)
     saved = Signal(str)
@@ -144,6 +232,7 @@ class TextEditor(QObject):
         self.widget.setTabChangesFocus(False)
         self.widget.modificationChanged.connect(self.modified_changed)
         self.widget.installEventFilter(self)
+        self.highlighter = CodeHighlighter(self.widget.document())
         self.widget.hide()
 
     def eventFilter(self, obj, event) -> bool:
@@ -172,14 +261,17 @@ class TextEditor(QObject):
         except (OSError, ValueError) as e:
             return str(e)
         self.path = path
+        self.highlighter.path = path
         self.widget.setPlainText(self.file.text)
         self.widget.document().setModified(False)
+        self.highlighter.refresh()
         return ""
 
     def close(self) -> None:
         """Forgets the file without asking; edits not saved are dropped."""
         self.file = None
         self.path = ""
+        self.highlighter.path = ""
         self.widget.clear()
         self.widget.document().setModified(False)
 
@@ -189,6 +281,7 @@ class TextEditor(QObject):
             f" padding: 12px 16px; selection-background-color: {t['accent']};"
             f" selection-color: {t['accent_text']}; }}" + scrollbar_style(t) + menu_style(t)
         )
+        self.highlighter.set_colours(syntax_colours(t))
 
     def _ask(self, closing: bool) -> str:
         name = os.path.basename(self.path)
@@ -281,7 +374,10 @@ class TextEditor(QObject):
             file.mtime = os.path.getmtime(path)
         except OSError:
             file.mtime = None
-        self.path = path
+        if path != self.path:
+            self.path = path
+            self.highlighter.path = path
+            self.highlighter.refresh()
         self.widget.document().setModified(False)
         self.toast.emit(f"Saved {name}")
         self.saved.emit(path)

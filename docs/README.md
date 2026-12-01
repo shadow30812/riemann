@@ -43,7 +43,7 @@ On the test machine (numbers and method under [Performance](#performance)):
 
 ### Text, Markdown and code
 
-Markdown files open rendered, with maths typeset by KaTeX. Plain text and source files open in the same reader, highlighted when the optional Pygments component is installed. Riemann treats any file that looks like UTF-8 text as text, so logs, `Makefile` and files without an extension open too. HTML files open in the browser. Any other file opens as its bytes, read-only, in a hex view. Riemann never runs a file: programs get a warning and no "Open with".
+Markdown files open rendered, with maths typeset by KaTeX. Plain text and source files open in the same reader, with code in colour (Python, C and C++, Java, C#, JavaScript and TypeScript, Go, Rust, shell, SQL, web and config files and more built in; Pygments, an optional component, adds other languages). Riemann treats any file that looks like UTF-8 text as text, so logs, `Makefile` and files without an extension open too. HTML files open in the browser. Any other file opens as its bytes, read-only, in a hex view. Riemann never runs a file: programs get a warning and no "Open with".
 
 ### Office files
 
@@ -412,7 +412,7 @@ docs/                 this file, the developer guide, the directory tree, screen
 - Replace text draws over the original; nothing reflows, and the new text uses one of the PDF standard fonts.
 - Office files show their real layout only through LibreOffice; the basic view has the text, tables and pictures but not the pages. Spreadsheets and Office files are read-only in Riemann; Edit in LibreOffice (or Open with) changes them. Old binary formats (.doc, .ppt) and drawings need LibreOffice.
 - Pictures are decoded at full size, not at the size shown, so a very large photo takes a lot of memory. Pillow refuses images over about 179 million pixels.
-- Code is syntax-highlighted only when Pygments is installed (it is left out of the Nuitka build; add it from "Optional components").
+- Languages outside the built-in set are coloured only when Pygments is installed (it is left out of the Nuitka build; add it from "Optional components").
 
 ## License
 
