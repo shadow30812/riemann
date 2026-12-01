@@ -19,7 +19,7 @@ from PySide6.QtGui import (
     QPixmap,
     QShortcut,
 )
-from PySide6.QtWebEngineCore import QWebEngineDownloadRequest, QWebEnginePage, QWebEngineSettings
+from PySide6.QtWebEngineCore import QWebEngineFullScreenRequest, QWebEnginePage, QWebEngineSettings
 from PySide6.QtWidgets import (
     QApplication,
     QCompleter,
@@ -37,10 +37,13 @@ from ...core.assets import icon_path
 from ...core.settings import DARK_MODE_KEY, browser_settings
 from ..palette import incognito_url_style, link_tip_style, menu_style, page_theme, toast_style, tokens
 from ..shortcuts import share_keys
+from .fullscreen import PageFullScreen
 from .interceptor import is_local_homepage
 
 
 class ChromeMixin:
+    _page_fullscreen = None
+
     def _build_toolbar(self, layout: QVBoxLayout, icon_size: QSize) -> None:
         self.toolbar = QWidget()
         self.toolbar.setFixedHeight(40)
@@ -371,26 +374,24 @@ class ChromeMixin:
         self.shortcut_devtools.activated.connect(self.open_devtools)
         share_keys(self)
 
-    def _handle_fullscreen_request(self, request: QWebEngineDownloadRequest) -> None:
-        """Web content asking for full screen toggles the window's full screen."""
+    def _handle_fullscreen_request(self, request: QWebEngineFullScreenRequest) -> None:
+        """The page's own full screen covers the screen by itself (PageFullScreen), not through the window's."""
         request.accept()
-        main_win = self.window()
-
-        if not hasattr(main_win, "toggle_reader_fullscreen"):
-            return
-
-        current_app_fs = getattr(main_win, "_reader_fullscreen", False)
-
         if request.toggleOn():
-            self._was_app_fs_before_video = current_app_fs
+            if self._page_fullscreen is None:
+                self._page_fullscreen = PageFullScreen(self.web)
+                self._page_fullscreen.ended.connect(self._page_fullscreen_ended)
+        elif self._page_fullscreen is not None:
+            self._page_fullscreen.restore()
 
-            if not current_app_fs:
-                main_win.toggle_reader_fullscreen()
-        else:
-            target_state_fs = getattr(self, "_was_app_fs_before_video", False)
+    def _page_fullscreen_ended(self) -> None:
+        self._page_fullscreen = None
 
-            if (current_app_fs and not target_state_fs) or (not current_app_fs and target_state_fs):
-                main_win.toggle_reader_fullscreen()
+    def leave_page_fullscreen(self) -> None:
+        """Puts the page back in the tab if it is in its own full screen."""
+        if self._page_fullscreen is not None:
+            self._page_fullscreen.leave()
+            self._page_fullscreen.restore()
 
     def apply_theme(self) -> None:
         """

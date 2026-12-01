@@ -529,6 +529,7 @@ SHORTCUTS = [
             (("Ctrl+M",), "Music mode"),
             (("F12", "Ctrl+Shift+I"), "Developer tools"),
             (("F",), "Full screen, on an HTML file from your computer"),
+            (("Esc",), "Leave a video or page that went full screen by itself"),
         ],
     ),
     (

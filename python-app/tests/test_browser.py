@@ -496,6 +496,50 @@ def test_f_toggles_full_screen_on_a_local_file_only(mock_injector, qtbot, webeng
     window.toggle_reader_fullscreen.assert_called_once()
 
 
+def _full_screen_request(on):
+    request = MagicMock()
+    request.toggleOn.return_value = on
+    return request
+
+
+@patch("riemann.ui.browser.tab.ScriptInjector")
+def test_a_pages_own_full_screen_covers_the_screen_without_the_windows_bars(mock_injector, qtbot, webengine):
+    tab = webengine.tab()
+    qtbot.addWidget(tab)
+    window = MagicMock()
+    tab.window = lambda: window
+    page = tab.web.page()
+
+    tab._handle_fullscreen_request(_full_screen_request(True))
+    shown = tab._page_fullscreen
+    assert shown is not None and shown.isFullScreen()
+    assert shown.view.page() is page
+    window.toggle_reader_fullscreen.assert_not_called()
+
+    tab._handle_fullscreen_request(_full_screen_request(False))
+    assert tab._page_fullscreen is None
+    assert not shown.isVisible()
+    assert tab.web.page() is page
+    window.toggle_reader_fullscreen.assert_not_called()
+
+
+@patch("riemann.ui.browser.tab.ScriptInjector")
+def test_closing_a_tab_in_page_full_screen_gives_the_page_back_first(mock_injector, qtbot, webengine):
+    tab = webengine.tab()
+    qtbot.addWidget(tab)
+    page = tab.web.page()
+    tab._handle_fullscreen_request(_full_screen_request(True))
+    shown = tab._page_fullscreen
+    shown.close()
+    assert tab._page_fullscreen is None
+    assert tab.web.page() is page
+
+    tab._handle_fullscreen_request(_full_screen_request(True))
+    tab.leave_page_fullscreen()
+    assert tab._page_fullscreen is None
+    assert tab.web.page() is page
+
+
 @patch("riemann.ui.browser.tab.ScriptInjector")
 def test_browser_tab_toast(mock_injector, qtbot, webengine):
     tab = webengine.tab()

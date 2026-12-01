@@ -707,6 +707,7 @@ class BrowserTab(ChromeMixin, QWidget):
         phantom background Audio/Video playback processes when the tab is closed.
         """
         if hasattr(self, "web") and self.web:
+            self.leave_page_fullscreen()
             self.web.page().setAudioMuted(True)
             self.web.page().runJavaScript(
                 "document.querySelectorAll('audio, video').forEach(media => media.pause());"
