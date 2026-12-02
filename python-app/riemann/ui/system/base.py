@@ -163,6 +163,7 @@ class SystemTab(QWidget):
             QLabel#sectionTitle {{ color: {t["text"]}; font-size: 16px; font-weight: 600; padding-top: 6px; }}
             QLabel#hint {{ color: {t["muted"]}; font-size: 12px; }}
             QLabel#restartNote {{ color: {t["system"]}; font-size: 12px; }}
+            QLabel#credit {{ color: {t["system"]}; font-size: 13px; font-style: italic; padding: 4px 2px; }}
             QFrame#card {{
                 background: {t["surface"]};
                 border: 1px solid {t["border"]};

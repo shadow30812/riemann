@@ -432,6 +432,9 @@ class SettingsTab(SectionedSystemTab):
         note.setObjectName("hint")
         note.setWordWrap(True)
         c.addWidget(note)
+        credit = QLabel("Made by Swastik")
+        credit.setObjectName("credit")
+        layout.addWidget(credit)
 
     def _set_value(self, key: str, value) -> None:
         self.settings.setValue(key, value)
