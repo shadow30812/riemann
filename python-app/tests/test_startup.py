@@ -1,7 +1,8 @@
 """Exercise the supervisor and the source and packaged app entry points.
 
 Set RIEMANN_TEST_PACKAGED_LAUNCHER to the Linux build's Riemann launcher to
-include the packaged smoke test.
+include the packaged smoke test. The source smoke test uses an absent Qt
+platform plugin so it also runs on CI hosts without the XCB dependencies.
 """
 
 import json
@@ -213,11 +214,15 @@ def test_launch_reports_native_failure_with_matching_fingerprint(launch_env, tar
         launcher = Path(configured).resolve(strict=True)
         command = [str(launcher), "--new-window"]
         cwd = tmp_path
+        platform = "xcb"
+        expected_error = "could not connect to display"
         monkeypatch.delenv("PYTHONPATH", raising=False)
         monkeypatch.delenv("_RIEMANN_SANITIZED", raising=False)
     else:
         command = [sys.executable, "-m", "riemann", "--new-window"]
         cwd = ROOT
+        platform = "riemann-test-unavailable"
+        expected_error = f'could not find the qt platform plugin "{platform}"'
 
     first = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=90, check=False)
     assert first.returncode == 0, first.stderr
@@ -233,12 +238,13 @@ def test_launch_reports_native_failure_with_matching_fingerprint(launch_env, tar
     assert "window shown" in repeat.stdout
     report = launch_env / "startup-report.txt"
     assert not report.exists()
-    env = dict(os.environ, QT_QPA_PLATFORM="xcb", DISPLAY="", WAYLAND_DISPLAY="")
+    env = dict(os.environ, QT_QPA_PLATFORM=platform, DISPLAY="", WAYLAND_DISPLAY="")
     failed = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=90, check=False)
     assert failed.returncode != 0
     assert str(report) in failed.stderr
-    assert "initializing the Qt display" in report.read_text()
-    assert "could not connect to display" in report.read_text().lower()
+    diagnosis = report.read_text()
+    assert "initializing the Qt display" in diagnosis
+    assert expected_error in diagnosis.lower(), diagnosis
     assert record.read_bytes() == validated
     assert record.stat().st_mtime_ns == modified
 
