@@ -10,7 +10,8 @@ annotations).
 write_text_atomic does the same for plain text (notes files).
 
 app_data_dir returns Qt's AppDataLocation and creates it, so the first save on
-a fresh install does not fail because the folder does not exist yet.
+a fresh install does not fail because the folder does not exist yet. It
+imports Qt on demand so the Linux launcher can use the atomic writers.
 """
 
 import json
@@ -18,11 +19,11 @@ import os
 import tempfile
 from typing import Any
 
-from PySide6.QtCore import QStandardPaths
-
 
 def app_data_dir() -> str:
     """The application data folder, created if missing."""
+    from PySide6.QtCore import QStandardPaths
+
     path = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
     os.makedirs(path, exist_ok=True)
     return path

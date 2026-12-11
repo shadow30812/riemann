@@ -21,7 +21,7 @@ if not QApplication.instance():
 @pytest.fixture
 def mock_app_data(tmp_path):
     with patch(
-        "riemann.core.storage.QStandardPaths.writableLocation",
+        "PySide6.QtCore.QStandardPaths.writableLocation",
         return_value=str(tmp_path),
     ):
         yield tmp_path

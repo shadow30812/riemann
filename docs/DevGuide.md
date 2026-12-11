@@ -1487,6 +1487,12 @@ The Windows builds use `--windows-console-mode=attach` (no console of its own, b
 
 `build_entry.py` is the entry point of the frozen app. It routes `--riemann-render-process` and `--riemann-ai-sidecar` to the child processes before Qt loads, writes startup crashes to `crash.log`, and on Linux drops `LD_LIBRARY_PATH` folders that hold another Qt 6.
 
+On Linux, keep `dist/Riemann` and `dist/Riemann.bin` together. Run `dist/Riemann` or use the desktop shortcut. The launcher uses the system's `python3` and can report failures even when the one-file payload cannot unpack or execute. From source, `python -m riemann` uses the same supervisor.
+
+The launcher checks for Linux before loading Qt. It validates the core dependencies on the first launch for a device and again when the OS or a core dependency changes. The successful fingerprint lives in `startup-packaged.json` or `startup-source.json` under `${XDG_CACHE_HOME:-~/.cache}/Riemann`. A matching fingerprint skips the PDF engine probe and cache writes. Replacing a system library can change the fingerprint even when the package version stays the same.
+
+If startup fails before the window responds, the launcher writes `startup-report.txt` in the same cache folder. The report includes the last startup stage, process exit status and recent error output. Run `./Riemann --diagnose-startup --new-window` to check a fresh launch with Qt plugin logging enabled.
+
 ---
 
 ## AI Engine Process

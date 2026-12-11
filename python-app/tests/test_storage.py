@@ -27,7 +27,7 @@ def test_managers_work_on_a_fresh_install(tmp_path, monkeypatch):
     from unittest.mock import patch
 
     target = tmp_path / "does" / "not" / "exist"
-    with patch("riemann.core.storage.QStandardPaths.writableLocation", return_value=str(target)):
+    with patch("PySide6.QtCore.QStandardPaths.writableLocation", return_value=str(target)):
         from riemann.core.managers import BookmarksManager, LibraryManager
 
         LibraryManager()

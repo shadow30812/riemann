@@ -95,6 +95,9 @@ run_pyinstaller() {
     # Uses the Riemann.spec configuration file.
     log_info "[4/5] Running PyInstaller (One-File Build)..."
     pyinstaller Riemann.spec --clean --noconfirm
+    if [ "$(uname -s)" = Linux ]; then
+        python3 scripts/package_linux_launcher.py dist/Riemann pyinstaller
+    fi
 }
 
 cleanup_artifacts() {
@@ -109,7 +112,7 @@ print_success() {
     # Prints the final success message and output location.
     log_info "-------------------------------------------------------"
     log_info "SUCCESS! Your standalone executable is ready:"
-    echo -e "   dist/Riemann"
+    echo -e "   dist/Riemann (on Linux, keep dist/Riemann.bin alongside it)"
     log_info "-------------------------------------------------------"
 }
 

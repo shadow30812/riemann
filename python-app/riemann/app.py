@@ -71,6 +71,7 @@ from PySide6.QtWidgets import (
     QTreeWidget,
 )
 
+from . import startup
 from .core.assets import asset_path, icon_path
 from .core.log import log
 from .core.log import setup as setup_logging
@@ -583,6 +584,7 @@ def run() -> None:
     if init_settings.value("app/window_snapping", snapping_default(), type=bool):
         prefer_xwayland_for_snapping()
 
+    startup.milestone("qt")
     app = QApplication(sys.argv)
     app.setStyle(ButtonIconFreeStyle())
     TooltipSkin.install(app)
@@ -613,8 +615,11 @@ def run() -> None:
     if not is_new_window and hand_off_to_running_instance(
         server_name, encode_ipc_paths(files_to_open + folders_to_open)
     ):
+        startup.milestone("handoff")
         sys.exit(0)
 
+    startup.validate_core()
+    startup.milestone("window")
     server = QLocalServer()
     if not listen_for_instances(server, server_name):
         log.warning("Single-instance socket unavailable: %s", server.errorString())
@@ -669,6 +674,8 @@ def run() -> None:
     app.aboutToQuit.connect(stop_all_render_workers)
     app.aboutToQuit.connect(wait_for_released)
     window.show()
+    if startup.active():
+        QTimer.singleShot(0, window, startup.window_ready)
     smoke_ms = os.environ.get("RIEMANN_SMOKE_TEST")
 
     if smoke_ms:

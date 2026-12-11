@@ -43,7 +43,7 @@ Type=Application
 Name=$APP_NAME
 GenericName=PDF Reader
 Comment=A standalone PDF reader and manager
-Exec=$EXEC_PATH %F
+Exec=\"$EXEC_PATH\" %F
 Icon=$ICON_PATH
 Terminal=false
 Categories=Office;Viewer;Utility;
@@ -54,7 +54,7 @@ Actions=NewWindow;
 
 [Desktop Action NewWindow]
 Name=New Window
-Exec=$EXEC_PATH --new-window"
+Exec=\"$EXEC_PATH\" --new-window"
 
 # 4. Write the file to the applications directory
 OUTPUT_FILE="$INSTALL_DIR/$DESKTOP_FILE_NAME"

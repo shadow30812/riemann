@@ -21,6 +21,8 @@ The Windows build has no console, so a crash during startup used to vanish
 without a trace. Startup errors and native crashes are now written to
 crash.log in the app's data folder (%LOCALAPPDATA%\\Riemann on Windows,
 ~/.local/share/Riemann on Linux), and on Windows a message box says where.
+The Linux launcher captures native startup traces in its own report until
+the window responds, then build_entry resumes writing native crashes here.
 """
 
 import faulthandler
@@ -150,6 +152,10 @@ if sys.platform.startswith("linux") and "_RIEMANN_SANITIZED" not in os.environ:
 
 if __name__ == "__main__":
     try:
+        if sys.platform.startswith("linux"):
+            from riemann.startup import begin_child
+
+            begin_child(_crash_file)
         from riemann.app import run
 
         run()

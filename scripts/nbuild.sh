@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 ENTRY=build_entry.py
 PACKAGING=--onefile
 OUTPUT_DIR=dist
-OUTPUT_NAME=Riemann
+OUTPUT_NAME=Riemann.bin
 if [ "${1:-}" = "--sessions" ]; then
     ENTRY=python-app/tests/nuitka_session.py
     PACKAGING=--standalone
@@ -148,13 +148,15 @@ if [ "$ENTRY" != build_entry.py ]; then
     exit 0
 fi
 
-if command -v strip &> /dev/null && [ -f "dist/Riemann" ]; then
+if command -v strip &> /dev/null; then
     log_info "Stripping debug symbols..."
-    strip -s dist/Riemann
+    strip -s "$OUTPUT_DIR/$OUTPUT_NAME"
 fi
 
+python3 scripts/package_linux_launcher.py "$OUTPUT_DIR/Riemann" nuitka
+
 log_info "-------------------------------------------------------"
-log_info "SUCCESS! Optimized executable is at: dist/Riemann"
+log_info "SUCCESS! Launch dist/Riemann with dist/Riemann.bin alongside it."
 log_info "-------------------------------------------------------"
 
 if command -v gio &> /dev/null && [ -f "dist/Riemann" ]; then
