@@ -595,27 +595,35 @@ class RenderingMixin(ReaderHostBase):
         if idx in self.page_widgets:
             self.page_widgets[idx].link_rects = scaled_links
 
+    def _render_signature_overlays(
+        self, idx: int, pix: QPixmap, lw: float, lh: float
+    ) -> None:
+        signatures = (self.signature_appearances or {}).get(idx)
+        if not signatures:
+            return
+
+        with QPainter(pix) as painter:
+            for appearance in signatures:
+                l, t, r, b = appearance["rect"]
+                target = QRectF(l * lw, t * lh, (r - l) * lw, (b - t) * lh)
+                image = self._signature_appearance_image(
+                    appearance, max(1, round(target.width() * pix.devicePixelRatio()))
+                )
+                if image is not None and not image.isNull():
+                    painter.drawImage(target, image)
+
     def _render_overlays(
         self, idx: int, pix: QPixmap, scale: float, lw: float, lh: float
     ) -> None:
         """Draws annotations and search hits onto a copy of the page image."""
+        self._render_signature_overlays(idx, pix, lw, lh)
         has_search = bool(self.search_result and self.search_result[0] == idx)
         has_annotations = bool(self.annotations.get(str(idx)))
-        signatures = (self.signature_appearances or {}).get(idx)
-        if not has_search and not has_annotations and not signatures:
+        if not has_search and not has_annotations:
             return
 
         painter = QPainter(pix)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-
-        for appearance in signatures or ():
-            l, t, r, b = appearance["rect"]
-            target = QRectF(l * lw, t * lh, (r - l) * lw, (b - t) * lh)
-            image = self._signature_appearance_image(
-                appearance, max(1, round(target.width() * pix.devicePixelRatio()))
-            )
-            if image is not None and not image.isNull():
-                painter.drawImage(target, image)
 
         if has_search:
             c = qcolor(CONTENT["search_hit"], 100 if self.theme_mode != 0 else 128)

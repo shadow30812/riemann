@@ -24,7 +24,7 @@ from .pdf_annotations import _page_space
 VALID = "VALID"
 INVALID = "INVALID"
 
-_TICK = "0.42 0.76 0.44"
+_TICK = "0 0.68 0.24"
 _CROSS = "0.90 0.42 0.40"
 
 
@@ -63,14 +63,17 @@ def _icon(status: str, box: tuple[float, float, float, float]) -> bytes:
     def pt(u, v):
         return f"{ox + u * side:.2f} {oy + v * side:.2f}"
 
-    width = side * 0.08
     if status == VALID:
-        path = f"{pt(0.12, 0.52)} m {pt(0.40, 0.22)} l {pt(0.90, 0.80)} l S"
-        color = _TICK
-    else:
-        path = f"{pt(0.18, 0.18)} m {pt(0.82, 0.82)} l S {pt(0.18, 0.82)} m {pt(0.82, 0.18)} l S"
-        color = _CROSS
-    return f"q {color} RG {width:.2f} w 1 J 1 j {path} Q".encode()
+        path = "4 42 m 16 54 l 38 32 l 78 98 l 94 87 l 42 3 l h"
+        return (
+            f"q {side / 100:.6f} 0 0 {side / 100:.6f} {ox:.2f} {oy:.2f} cm "
+            f"0 g q 1 0 0 1 3 -3 cm {path} f Q "
+            f"{_TICK} rg 0 G 2 w 1 j {path} B Q"
+        ).encode()
+
+    width = side * 0.08
+    path = f"{pt(0.18, 0.18)} m {pt(0.82, 0.82)} l S {pt(0.18, 0.82)} m {pt(0.82, 0.18)} l S"
+    return f"q {_CROSS} RG {width:.2f} w 1 J 1 j {path} Q".encode()
 
 
 def _form_to_rect(appearance, rect: tuple[float, float, float, float]) -> str:

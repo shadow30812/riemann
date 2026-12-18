@@ -1237,6 +1237,7 @@ class DocumentMixin(ReaderHostBase):
                                     QImage.Format.Format_RGB32,
                                 )
                                 pixmap = QPixmap.fromImage(img)
+                                self._render_signature_overlays(page_idx, pixmap, res.width, res.height)
                                 rect = printer.pageRect(QPrinter.Unit.DevicePixel)
                                 print_w = int(rect.width())
                                 print_h = int(rect.height())

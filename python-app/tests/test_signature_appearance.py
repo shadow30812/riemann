@@ -100,3 +100,33 @@ def test_unknown_status_and_plain_appearances_are_left_alone(tmp_path):
     plain = str(tmp_path / "plain.pdf")
     _signed_like(plain, layered=False)
     assert sa.status_appearances(plain, {"Signature1": sa.VALID}) == []
+
+
+def test_print_keeps_verified_tick_in_place_of_unknown_icon(tmp_path, qtbot, monkeypatch):
+    from PIL import Image
+    from PySide6.QtPrintSupport import QPrintDialog
+
+    from riemann.ui.reader.tab import ReaderTab
+
+    path = str(tmp_path / "signed.pdf")
+    output = str(tmp_path / "printed.pdf")
+    _signed_like(path, rotate=90)
+    reader = ReaderTab()
+    qtbot.addWidget(reader)
+    reader.current_path = path
+    reader.current_doc = reader.engine.load_document(path, None)
+    appearances = sa.status_appearances(path, {"Signature1": sa.VALID})
+    reader.current_signatures = [{"appearances": appearances}]
+    reader._apply_signature_overlays()
+
+    def print_to_pdf(dialog):
+        dialog.printer().setOutputFileName(output)
+        return QPrintDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(QPrintDialog, "exec", print_to_pdf)
+    reader.print_document()
+    printed = reader.engine.load_document(output, None).render_page(0, 1.0, 0)
+    image = Image.frombytes("RGB", (printed.width, printed.height), printed.data, "raw", "BGRX")
+    colors = image.getcolors(image.width * image.height)
+    assert sum(n for n, (r, g, b) in colors if g > max(r, b) + 50) > 100
+    assert sum(n for n, (r, g, b) in colors if min(r, g) > b + 100) < 50
